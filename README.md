@@ -16,6 +16,7 @@
 - 스키마는 `db/index.ts`의 마이그레이션 목록이 서버 기동 시 한 번씩 적용한다.
   `drizzle/`는 타입 생성용 기록이며 런타임에 적용되지 않는다.
 - 백업: 일일 점검 직전에 `scripts/backup-db.sh`가 iCloud Drive `book-scout-backups/`에 날짜별 사본을 남긴다.
+  30일 지난 일일 백업은 지우고 매월 1일자는 보관한다. 만든 백업 이름은 `.book-scout-backups.list`에 적어 두고 그 이름으로 정리한다.
   수동 실행은 `npm run db:backup`. 전체 데이터 JSON은 `GET /api/export`.
 
 ## 명령

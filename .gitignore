@@ -47,3 +47,6 @@ next-env.d.ts
 /outputs/
 /work/
 .book-scout-*.log
+
+# 백업 정리용 이름 목록(기기 상태)
+.book-scout-backups.list

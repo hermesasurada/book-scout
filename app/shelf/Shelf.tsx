@@ -280,7 +280,10 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
               {filtered.map((book) => {
                 const isSelected = selected.has(book.id);
                 const cover = (
-                  <span className="cover block h-[58px] w-10">{book.cover ? <img src={thumb(book.cover)} alt="" loading="lazy" /> : null}</span>
+                  <span className="cover relative block h-[58px] w-10">
+                    {book.cover ? <img src={thumb(book.cover)} alt="" loading="lazy" /> : null}
+                    {book.readState === "finished" && <span className="read-stamp sm">읽음</span>}
+                  </span>
                 );
                 const text = (
                   <span className="min-w-0 flex-1">
@@ -330,6 +333,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
                 const cover = (
                   <div className={`cover relative aspect-[2/3] w-full rounded-md ${isSelected ? "ring-2 ring-accent ring-offset-2 ring-offset-canvas" : ""}`}>
                     {book.cover ? <img src={thumb(book.cover)} alt="" loading="lazy" /> : null}
+                    {book.readState === "finished" && <span className="read-stamp">읽음</span>}
                     {selecting && (
                       <span
                         className={`absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full border-2 ${

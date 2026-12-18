@@ -53,6 +53,9 @@
   --share-ink-2: #3f3f46;
   --share-muted: #71717a;
   --share-accent: #2f6f4e;
+  /* 내 서재 '읽음' stamp: sits on cover art, so it keeps the same colour in dark mode */
+  --stamp: #2f6f4e;
+  --stamp-paper: rgb(255 255 255 / .88);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -165,6 +168,14 @@
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
   .cover { background: var(--sunken); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / .06); flex-shrink: 0; }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .read-stamp {
+    position: absolute; right: 7%; bottom: 5%; width: 56px; aspect-ratio: 1; display: grid; place-items: center;
+    border-radius: 9999px; border: 2px solid var(--stamp); background: var(--stamp-paper);
+    box-shadow: inset 0 0 0 2px var(--stamp-paper), inset 0 0 0 3.5px var(--stamp);
+    color: var(--stamp); font-size: 14px; font-weight: 800; letter-spacing: .04em; line-height: 1;
+    transform: rotate(-14deg); pointer-events: none;
+  }
+  .read-stamp.sm { right: 1px; bottom: 1px; width: 24px; border-width: 1.5px; box-shadow: none; font-size: 8.5px; letter-spacing: 0; }
 
   .tabular { font-variant-numeric: tabular-nums; }
   .sr-only-x { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

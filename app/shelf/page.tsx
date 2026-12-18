@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "../../db";
 import { books, purchases } from "../../db/schema";
@@ -29,20 +29,14 @@ export default async function ShelfPage({ searchParams }: { searchParams: Search
       condition: sql<string>`(SELECT condition FROM purchases p2 WHERE p2.book_id = ${books.id} ORDER BY p2.purchased_at DESC, p2.id DESC LIMIT 1)`,
       readState: sql<string>`CASE
         WHEN EXISTS (SELECT 1 FROM readings r WHERE r.book_id = ${books.id} AND r.status = 'reading') THEN 'reading'
+        WHEN EXISTS (SELECT 1 FROM readings r WHERE r.book_id = ${books.id} AND r.status = 'finished') THEN 'finished'
         WHEN EXISTS (SELECT 1 FROM readings r WHERE r.book_id = ${books.id} AND r.status = 'stopped') THEN 'stopped'
         ELSE 'unread' END`,
     })
     .from(purchases)
     .innerJoin(books, eq(books.id, purchases.bookId))
-    // 내 서재 holds owned books not yet read; a finished book leaves the shelf
-    // (its purchase stays on the book page).
-    // Books removed from the shelf by hand stay out too.
-    .where(
-      and(
-        sql`NOT EXISTS (SELECT 1 FROM readings r WHERE r.book_id = ${books.id} AND r.status = 'finished')`,
-        sql`NOT EXISTS (SELECT 1 FROM shelf_hidden h WHERE h.book_id = ${books.id})`,
-      ),
-    )
+    // 내 서재 holds every owned book, read or not; only books removed by hand stay out.
+    .where(sql`NOT EXISTS (SELECT 1 FROM shelf_hidden h WHERE h.book_id = ${books.id})`)
     .groupBy(books.id)
     .orderBy(desc(sql`max(${purchases.purchasedAt})`), desc(books.id));
   const view = shelfViewFrom((await cookies()).get(SHELF_VIEW_COOKIE)?.value);

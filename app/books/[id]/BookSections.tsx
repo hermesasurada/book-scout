@@ -254,7 +254,7 @@ export function LibraryActions({
           관심도서
         </button>
       )}
-      {owned && !readBefore &&
+      {owned &&
         (hiddenFromShelf ? (
           <button className="btn" disabled={busy} onClick={() => void run(() => send("/api/shelf", "PUT", { bookIds: [bookId] }), "내 서재에 다시 넣었습니다.")}>
             <Icon name="shelf" />

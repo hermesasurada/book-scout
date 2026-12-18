@@ -27,14 +27,16 @@ export type ShelfBook = {
   purchasedAt: string | null;
   purchaseCount: number;
   condition: "new" | "used" | "ebook";
-  readState: "reading" | "stopped" | "unread";
+  /** A book being re-read counts as reading; stopped counts as unread. */
+  readState: "reading" | "finished" | "stopped" | "unread";
 };
 
-type State = "all" | "unread" | "reading";
+type State = "all" | "unread" | "reading" | "finished";
 const STATES: Array<{ key: State; label: string }> = [
   { key: "all", label: "전체" },
   { key: "unread", label: "안 읽음" },
   { key: "reading", label: "읽는 중" },
+  { key: "finished", label: "읽음" },
 ];
 
 // Same sort control as 관심도서; store and library keys don't apply to owned books.
@@ -122,9 +124,10 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
   }, [state, year, q, sort, dir]);
 
   const counts = useMemo(() => {
-    const result: Record<State, number> = { all: books.length, unread: 0, reading: 0 };
+    const result: Record<State, number> = { all: books.length, unread: 0, reading: 0, finished: 0 };
     books.forEach((book) => {
       if (book.readState === "reading") result.reading += 1;
+      else if (book.readState === "finished") result.finished += 1;
       else result.unread += 1;
     });
     return result;
@@ -136,6 +139,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
     .filter((book) => {
       if (state === "unread" && !(book.readState === "unread" || book.readState === "stopped")) return false;
       if (state === "reading" && book.readState !== "reading") return false;
+      if (state === "finished" && book.readState !== "finished") return false;
       if (year === UNKNOWN ? book.purchasedAt : year && !book.purchasedAt?.startsWith(year)) return false;
       if (q.trim() && !`${book.title} ${book.author} ${book.publisher}`.toLowerCase().includes(q.trim().toLowerCase())) return false;
       return true;
@@ -213,8 +217,8 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
         <div className="card grid min-h-56 place-items-center p-8 text-center">
           <div>
             <Icon name="shelf" className="mx-auto size-6 text-faint" />
-            <p className="mt-3 text-[14px] font-semibold">아직 읽지 않은 소장 도서가 없습니다.</p>
-            <p className="mt-1 text-[12.5px] text-muted">다 읽은 책은 서재에서 빠집니다. Gmail을 연결하면 알라딘 구매내역이 자동으로 채워집니다.</p>
+            <p className="mt-3 text-[14px] font-semibold">소장 도서가 없습니다.</p>
+            <p className="mt-1 text-[12.5px] text-muted">Gmail을 연결하면 알라딘 구매내역이 자동으로 채워집니다.</p>
             <Link href="/settings" className="btn mt-4">가져오기 · 설정</Link>
           </div>
         </div>

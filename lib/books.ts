@@ -22,6 +22,8 @@ export type Book = {
   aladinStatus?: string | null;
   aladinPrice?: number | null;
   aladinCount?: number | null;
+  /** When the current stock arrived; null if it was already there when first checked. */
+  stockedAt?: string | null;
   checkAladinLink?: string | null;
   libraryStatus?: string | null;
   libraryDueDate?: string | null;
@@ -117,6 +119,17 @@ export function usedDiscount(book: Pick<Book, "priceSales" | "aladinPrice">): nu
   return Math.round((1 - book.aladinPrice / book.priceSales) * 100);
 }
 
+const RECENT_STOCK_DAYS = 7;
+const kstDay = (date: Date) => Math.floor((date.getTime() + 9 * 3600 * 1000) / 86400000);
+
+// "오늘 입고" / "3일 전 입고" for stock that arrived within a week; "" otherwise.
+export function recentStockLabel(book: Pick<Book, "stockedAt">, now = new Date()) {
+  const date = parseDbTime(book.stockedAt);
+  if (!date) return "";
+  const days = kstDay(now) - kstDay(date);
+  return days > RECENT_STOCK_DAYS ? "" : days <= 0 ? "오늘 입고" : `${days}일 전 입고`;
+}
+
 // Broad category from Aladin's "국내도서>과학>생명과학>…" path — the segment
 // after the top mall, used for the category filter.
 export function bookCategory(book: Pick<Book, "category">): string {
@@ -129,6 +142,16 @@ export function ratingText(book: Pick<Book, "reviewRank" | "commentCount" | "rev
   if (!book.reviewRank) return "";
   const counts = book.commentCount != null || book.reviewCount != null ? ` (${book.commentCount ?? 0},${book.reviewCount ?? 0})` : "";
   return `${book.reviewRank.toFixed(1)}${counts}`;
+}
+
+// "피터 린치, 존 로스차일드 (지은이), 고영태 (옮긴이)" / "김초엽 지음" → the first
+// author alone. (No \b after a role: it never matches next to Hangul.)
+export function primaryAuthor(author: string) {
+  return author
+    .replace(/\([^)]*\)/g, " ")
+    .split(/[,;|·]/)[0]
+    .replace(/\s+(지음|옮김|엮음|편저|편역|편|저|글|그림|사진|감수|해설|외)\s*$/, "")
+    .trim();
 }
 
 // SQLite CURRENT_TIMESTAMP is UTC without a zone marker.

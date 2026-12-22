@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeDays, byMonth, byYear, primaryAuthor, rereads, summary, topAuthors, type StatReading } from "../lib/stats";
+import { activeDays, byMonth, byYear, rereads, summary, topAuthors, type StatReading } from "../lib/stats";
+import { primaryAuthor } from "../lib/books";
 
 const r = (patch: Partial<StatReading>): StatReading => ({
   bookId: 1,
@@ -57,6 +58,8 @@ test("active days", () => {
 test("authors and re-reads", () => {
   assert.equal(primaryAuthor("피터 린치, 존 로스차일드 (지은이), 고영태 (옮긴이)"), "피터 린치");
   assert.equal(primaryAuthor("김초엽 지음"), "김초엽");
+  assert.equal(primaryAuthor("앤디 위어 지음, 남명성 옮김"), "앤디 위어");
+  assert.equal(primaryAuthor("요시타케 신스케 글·그림"), "요시타케 신스케");
   assert.deepEqual(topAuthors(rows, ""), [{ label: "홍길동", value: 4 }]);
   assert.deepEqual(rereads(rows), [{ bookId: 1, title: "책", rounds: 2 }]);
 });

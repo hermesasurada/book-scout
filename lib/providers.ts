@@ -1,3 +1,5 @@
+import { primaryAuthor } from "./books";
+
 type WatchedBook = {
   isbn13: string;
   title: string;
@@ -371,15 +373,6 @@ function coreTitle(title: string): string {
   return title.split(/[:：\-–—(]/)[0].replace(/\s+/g, "").toLowerCase();
 }
 
-// Aladin returns authors as "홍길동 지음, 김철수 옮김"; the library's author
-// field only holds the primary author, so strip roles and co-authors.
-function primaryAuthor(author: string): string {
-  return author
-    .replace(/\s*(지음|옮김|엮음|편저|편역|편|저|글·그림|글·사진|글|그림|사진|감수|해설)\b[\s\S]*$/, "")
-    .split(/[,;·]/)[0]
-    .trim();
-}
-
 // Build the detail-page deep link from a result item's checkbox value, which
 // encodes "recKey^bookKey^publishFormCode".
 function detailLink(checkboxValue: string | undefined): string {
@@ -482,11 +475,12 @@ export async function checkBojeongLibrary(book: WatchedBook): Promise<LibraryChe
 
     // 2) No exact edition: search by title, verified by author so a shared
     //    keyword ("스타벅스") doesn't count as a different edition of our book.
+    // The library's author field holds the primary author only.
     const author = primaryAuthor(book.author);
     const byTitle = await fetchLibrary(
       librarySearchUrl({
         key1: "TITLE",
-        kw1: book.title.replace(/\s*[-–—(].*$/, "").trim(),
+        kw1: book.title.replace(/\s*[-–—(:：].*$/, "").trim(),
         key2: author ? "AUTHOR" : "",
         kw2: author,
       }),

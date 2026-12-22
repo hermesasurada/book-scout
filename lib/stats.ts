@@ -1,6 +1,6 @@
 // Reading-pattern statistics. Pure functions over reading rows so the stats
 // page can switch years instantly and tests can pin the arithmetic.
-import { bookCategory } from "./books";
+import { bookCategory, primaryAuthor } from "./books";
 import { daysBetween } from "./readings";
 
 export type StatReading = {
@@ -24,15 +24,6 @@ export function median(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-// "피터 린치, 존 로스차일드 (지은이), 고영태 (옮긴이)" → "피터 린치"
-export function primaryAuthor(author: string) {
-  return author
-    .replace(/\([^)]*\)/g, " ")
-    .split(/[,|·]/)[0]
-    .replace(/\s+(지음|옮김|엮음|외)\s*$/, "")
-    .trim();
 }
 
 /** A full finish date, not just the year ("2019"). */

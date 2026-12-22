@@ -13,6 +13,7 @@ import {
   libraryHref,
   libraryStatusLabel,
   ratingText,
+  recentStockLabel,
   relativeTime,
   statusTone,
   thumb,
@@ -28,17 +29,18 @@ import { leaveList, rememberListUrl, replaceUrl, takeSavedScroll } from "../comp
 const PAGE_SIZE = 20;
 // Bump the version whenever the Book shape changes, so readers are not served
 // an old-shape cache for the instant before revalidation lands.
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 const CACHE_KEY = `bookscout:books:v${CACHE_VERSION}`;
 const STALE_CACHE_KEYS = ["bookscout:books", ...Array.from({ length: CACHE_VERSION - 1 }, (_, i) => `bookscout:books:v${i + 1}`)];
 const VIEW_KEY = "bookscout:watch-view";
 
 type Filter = "all" | "aladin" | "library";
-type SortKey = "added" | "published" | "sales" | "rating" | "reviews" | "price" | "stock" | "discount" | "due";
+type SortKey = "added" | "stocked" | "published" | "sales" | "rating" | "reviews" | "price" | "stock" | "discount" | "due";
 type View = "list" | "grid";
 
 const sortLabels: Record<SortKey, string> = {
   added: "추가일",
+  stocked: "매장 입고일",
   published: "출간일",
   sales: "판매지수",
   rating: "평점",
@@ -194,6 +196,7 @@ export function Watchlist() {
     if (sort === "added" || (sort === "stock" && filter !== "aladin")) return asc ? [...matched].reverse() : matched;
 
     const comparators: Record<Exclude<SortKey, "added">, (a: Book, b: Book) => number> = {
+      stocked: byText((book) => book.stockedAt, dir),
       published: byText((book) => book.pubDate, dir),
       sales: byNumber((book) => book.salesPoint, dir),
       rating: byNumber((book) => book.reviewRank, dir),
@@ -385,6 +388,7 @@ function AladinStatus({ book }: { book: Book }) {
   const discount = usedDiscount(book);
   const label = aladinStatusLabel(book);
   const tone = statusTone(book.aladinStatus);
+  const arrived = recentStockLabel(book);
   return (
     <div className="min-w-0">
       <p className="text-[11px] text-faint">알라딘</p>
@@ -399,6 +403,7 @@ function AladinStatus({ book }: { book: Book }) {
           {discount != null && <span className="ml-1 font-semibold text-accent">-{discount}%</span>}
         </p>
       ) : null}
+      {arrived && <p className="mt-0.5"><span className="chip text-accent">{arrived}</span></p>}
     </div>
   );
 }
@@ -480,6 +485,7 @@ function BookRow({
 function BookTile({ book }: { book: Book }) {
   const aladinTone = statusTone(book.aladinStatus);
   const libraryTone = statusTone(book.libraryStatus);
+  const arrived = recentStockLabel(book);
   return (
     <li className="min-w-0">
       <Cover book={book} className="aspect-[2/3] w-full rounded-md" />
@@ -489,6 +495,7 @@ function BookTile({ book }: { book: Book }) {
       <p className="mt-0.5 truncate text-[12px] text-muted">{book.author}</p>
       <div className="mt-1.5 flex flex-col gap-0.5">
         <span className={`status ${aladinTone} text-[11.5px]`}>알라딘 {aladinStatusLabel(book)}</span>
+        {arrived && <span className="chip my-0.5 self-start text-accent">{arrived}</span>}
         <span className={`status ${libraryTone} text-[11.5px]`}>도서관 {libraryStatusLabel(book)}</span>
       </div>
     </li>

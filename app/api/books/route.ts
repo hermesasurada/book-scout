@@ -32,6 +32,11 @@ export async function GET() {
         aladinStatus: checks.aladinStatus,
         aladinPrice: checks.aladinPrice,
         aladinCount: checks.aladinCount,
+        // First in-stock check since the last out-of-stock one.
+        stockedAt: sql<string | null>`CASE WHEN ${checks.aladinStatus} = 'in_stock' THEN (
+          SELECT min(c.checked_at) FROM checks c WHERE c.book_id = ${books.id} AND c.aladin_status = 'in_stock'
+            AND c.checked_at > (SELECT max(o.checked_at) FROM checks o WHERE o.book_id = ${books.id} AND o.aladin_status = 'out_of_stock')
+        ) END`,
         checkAladinLink: checks.aladinLink,
         libraryStatus: checks.libraryStatus,
         libraryDueDate: checks.libraryDueDate,

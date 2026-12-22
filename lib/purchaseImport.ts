@@ -1,6 +1,6 @@
 // Turn a parsed Aladin purchase mail into purchase rows. Owned books stop
 // being watched — there is nothing left to find for them.
-import { and, eq } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { books, mailImports, purchases } from "../db/schema";
 import type { ParsedPurchaseMail } from "./aladinMail";
@@ -8,12 +8,21 @@ import { ensureBookForItem } from "./catalog";
 import { unwatch } from "./watchlist";
 
 // One purchase per book per day: the same order can arrive from the mail sync
-// and from an imported purchase list.
+// and from an imported purchase list. A purchase registered by hand often
+// carries the delivery date, so it matches within a week.
 export async function samePurchaseExists(db: Db, bookId: number, purchasedAt: string) {
   const [row] = await db
     .select({ id: purchases.id })
     .from(purchases)
-    .where(and(eq(purchases.bookId, bookId), eq(purchases.purchasedAt, purchasedAt)))
+    .where(
+      and(
+        eq(purchases.bookId, bookId),
+        or(
+          eq(purchases.purchasedAt, purchasedAt),
+          and(eq(purchases.source, "manual"), sql`abs(julianday(${purchases.purchasedAt}) - julianday(${purchasedAt})) <= 7`),
+        ),
+      ),
+    )
     .limit(1);
   return Boolean(row);
 }

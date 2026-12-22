@@ -18,8 +18,8 @@ type RuntimeEnv = { ALADIN_STORE_CODE?: string; ALADIN_STORE_NAME?: string };
 // Make sure a book has its Aladin ItemId (parsed from the stored link, or
 // found via a site search for bulk-imported rows), then refresh metadata from
 // the product page. Static fields are filled only when missing; price, sales
-// point and rating are refreshed when forced (single-book check) or when
-// anything is still missing — the full daily run stays light.
+// point and rating are refreshed when forced (single-book check, or the
+// book's weekly turn in the full run) or when anything is still missing.
 async function enrichBook(db: Db, book: Book, force: boolean): Promise<string> {
   const itemId = book.aladinItemId || aladinItemIdFromLink(book.aladinLink) || (await findAladinItemId(book.isbn13));
   if (!itemId) return "";

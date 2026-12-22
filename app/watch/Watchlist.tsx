@@ -20,13 +20,15 @@ import {
 } from "../../lib/books";
 import { byNumber, byText, reviewTotal, type SortDirection } from "../../lib/listSort";
 import { Icon } from "../components/Icon";
-import { onBooksChanged, toast } from "../components/Toaster";
-import { leaveList, rememberListUrl, takeSavedScroll } from "../components/listNav";
+import { FilterTabs, LIST_OR_GRID, SearchField, SortControl, ViewToggle } from "../components/ListControls";
+import { onBooksChanged, toast, toastError } from "../components/Toaster";
+import { send } from "../components/api";
+import { leaveList, rememberListUrl, replaceUrl, takeSavedScroll } from "../components/listNav";
 
 const PAGE_SIZE = 20;
 // Bump the version whenever the Book shape changes, so readers are not served
 // an old-shape cache for the instant before revalidation lands.
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const CACHE_KEY = `bookscout:books:v${CACHE_VERSION}`;
 const STALE_CACHE_KEYS = ["bookscout:books", ...Array.from({ length: CACHE_VERSION - 1 }, (_, i) => `bookscout:books:v${i + 1}`)];
 const VIEW_KEY = "bookscout:watch-view";
@@ -81,12 +83,7 @@ function writeUrlState(state: ListState) {
   if (state.sort !== DEFAULT_STATE.sort) params.set("sort", state.sort);
   if (state.dir !== DEFAULT_STATE.dir) params.set("dir", state.dir);
   if (state.page > 1) params.set("page", String(state.page));
-  const query = params.toString();
-  const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
-  if (next !== `${window.location.pathname}${window.location.search}`) {
-    window.history.replaceState(window.history.state, "", next);
-  }
-  rememberListUrl(next);
+  rememberListUrl(replaceUrl(params));
 }
 
 export function Watchlist() {
@@ -102,10 +99,7 @@ export function Watchlist() {
   // not disturb the view unless the server actually has something new.
   const loadBooks = useCallback(async (background = false) => {
     try {
-      const response = await fetch("/api/books", { cache: "no-store" });
-      const data = (await response.json()) as { books?: Book[]; error?: string };
-      if (!response.ok) throw new Error(data.error);
-      const loaded = data.books ?? [];
+      const { books: loaded } = await send<{ books: Book[] }>("/api/books");
       const serialized = JSON.stringify(loaded);
       // Swap the list only on a real change, so re-entering the page never
       // reshuffles what is already current.
@@ -116,7 +110,7 @@ export function Watchlist() {
         // storage full or unavailable — non-fatal, just skip caching
       }
     } catch (error) {
-      if (!background) toast(error instanceof Error && error.message ? error.message : "목록을 불러오지 못했습니다.", "error");
+      if (!background) toastError(error, "목록을 불러오지 못했습니다.");
     } finally {
       setLoading(false);
     }
@@ -238,9 +232,10 @@ export function Watchlist() {
 
   async function removeBook(book: Book) {
     if (!window.confirm(`‘${book.title}’을 관심도서에서 삭제할까요?`)) return;
-    const response = await fetch(`/api/books?id=${book.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      toast("삭제하지 못했습니다.", "error");
+    try {
+      await send(`/api/books?id=${book.id}`, "DELETE");
+    } catch (error) {
+      toastError(error, "삭제하지 못했습니다.");
       return;
     }
     setBooks((current) => {
@@ -258,17 +253,11 @@ export function Watchlist() {
   async function runCheck(bookId?: number) {
     setChecking(bookId ?? "all");
     try {
-      const response = await fetch("/api/checks", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(bookId ? { bookId } : {}),
-      });
-      const data = (await response.json()) as { checked?: number; error?: string };
-      if (!response.ok) throw new Error(data.error);
-      toast(`${data.checked ?? 0}권의 상태를 새로 확인했습니다.`);
+      const { checked } = await send<{ checked: number }>("/api/checks", "POST", bookId ? { bookId } : {});
+      toast(`${checked}권의 상태를 새로 확인했습니다.`);
       await loadBooks();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "상태 확인에 실패했습니다.", "error");
+      toastError(error, "상태 확인에 실패했습니다.");
     } finally {
       setChecking(null);
     }
@@ -304,33 +293,9 @@ export function Watchlist() {
       </div>
 
       <div className="mb-4 flex flex-col gap-2.5">
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <div className="seg" role="group" aria-label="관심도서 필터">
-            {filters.map((item) => (
-              <button key={item.key} aria-pressed={state.filter === item.key} onClick={() => changeFilter(item.key)}>
-                {item.label}
-                <span className="count">{counts[item.key]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterTabs label="관심도서 필터" items={filters} value={state.filter} counts={counts} onChange={changeFilter} />
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-40 flex-1 sm:max-w-64">
-            <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
-            <label className="sr-only-x" htmlFor="list-search">목록에서 검색</label>
-            <input
-              id="list-search"
-              className="field w-full pl-8 pr-7"
-              value={state.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder="목록에서 검색"
-            />
-            {state.q && (
-              <button className="icon-btn absolute right-0.5 top-1/2 size-7 -translate-y-1/2" onClick={() => update({ q: "" })} aria-label="검색어 지우기">
-                <Icon name="x" className="size-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField value={state.q} onChange={(q) => update({ q })} placeholder="목록에서 검색" label="목록에서 검색" />
           {categories.length > 0 && (
             <select className="field" value={state.category} onChange={(event) => update({ category: event.target.value })} aria-label="분류">
               <option value="">전체 분류</option>
@@ -339,36 +304,14 @@ export function Watchlist() {
               ))}
             </select>
           )}
-          <div className="flex items-center">
-            <select
-              className="field rounded-r-none"
-              value={state.sort}
-              onChange={(event) => update({ sort: event.target.value as SortKey })}
-              aria-label="정렬 기준"
-            >
-              {(Object.keys(sortLabels) as SortKey[])
-                .filter((key) => key !== "stock" || state.filter === "aladin")
-                .map((key) => (
-                  <option key={key} value={key}>{sortLabels[key]}</option>
-                ))}
-            </select>
-            <button
-              className="field -ml-px grid w-8 place-items-center rounded-l-none px-0 hover:bg-sunken"
-              onClick={() => update({ dir: state.dir === "asc" ? "desc" : "asc" })}
-              aria-label={state.dir === "asc" ? "오름차순 (눌러서 내림차순)" : "내림차순 (눌러서 오름차순)"}
-              title={state.dir === "asc" ? "오름차순" : "내림차순"}
-            >
-              <Icon name={state.dir === "asc" ? "arrowUp" : "arrowDown"} className="size-3.5" />
-            </button>
-          </div>
-          <div className="seg ml-auto" role="group" aria-label="보기 방식">
-            <button aria-pressed={view === "list"} onClick={() => changeView("list")} aria-label="목록 보기" title="목록 보기">
-              <Icon name="list" className="size-4" />
-            </button>
-            <button aria-pressed={view === "grid"} onClick={() => changeView("grid")} aria-label="표지 보기" title="표지 보기">
-              <Icon name="grid" className="size-4" />
-            </button>
-          </div>
+          <SortControl
+            options={(Object.entries(sortLabels) as Array<[SortKey, string]>).filter(([key]) => key !== "stock" || state.filter === "aladin")}
+            sort={state.sort}
+            dir={state.dir}
+            onSort={(sort) => update({ sort })}
+            onDir={(dir) => update({ dir })}
+          />
+          <ViewToggle options={LIST_OR_GRID} value={view} onChange={changeView} />
         </div>
       </div>
 

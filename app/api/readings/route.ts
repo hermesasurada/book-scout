@@ -1,7 +1,9 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
-import { books, readings, watchlist } from "../../../db/schema";
+import { books, readings } from "../../../db/schema";
 import { readingPatch, today } from "../../../lib/readingInput";
+import { renumberRounds } from "../../../lib/readingQueries";
+import { unwatch } from "../../../lib/watchlist";
 
 // Start a reading (or record a finished one) for a catalog book.
 export async function POST(request: Request) {
@@ -17,11 +19,9 @@ export async function POST(request: Request) {
     const [active] = await db
       .select({ id: readings.id })
       .from(readings)
-      .where(and(eq(readings.bookId, bookId), inArray(readings.status, ["reading"])));
+      .where(and(eq(readings.bookId, bookId), eq(readings.status, "reading")));
     if (active) return Response.json({ error: "이미 읽고 있는 책입니다." }, { status: 409 });
   }
-  const previous = await db.select({ round: readings.round }).from(readings).where(eq(readings.bookId, bookId));
-  const round = previous.reduce((max, row) => Math.max(max, row.round), 0) + 1;
   const [reading] = await db
     .insert(readings)
     .values({
@@ -34,7 +34,6 @@ export async function POST(request: Request) {
       finishedAt: patch.datesUnknown ? null : (patch.finishedAt ?? (patch.status === "finished" ? today() : null)),
       datesUnknown: patch.datesUnknown ?? false,
       stoppedAt: patch.stoppedAt ?? null,
-      round,
       review: patch.review ?? "",
       memo: patch.memo ?? "",
       currentPage: patch.currentPage ?? null,
@@ -42,7 +41,7 @@ export async function POST(request: Request) {
       source: "manual",
     })
     .returning();
-  // Finished books are not watched.
-  if (reading.status === "finished") await db.delete(watchlist).where(eq(watchlist.bookId, bookId));
+  await renumberRounds(db, bookId);
+  if (reading.status === "finished") await unwatch(db, bookId);
   return Response.json({ reading }, { status: 201 });
 }

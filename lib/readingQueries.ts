@@ -1,11 +1,8 @@
 // Server-side reading queries shared by pages.
 import { desc, eq, sql } from "drizzle-orm";
-import type { DrizzleD1Database } from "drizzle-orm/d1";
-import * as schema from "../db/schema";
+import type { Db } from "../db";
+import { books, readings } from "../db/schema";
 import type { ReadingView } from "./readings";
-
-type Db = DrizzleD1Database<typeof schema>;
-const { books, readings } = schema;
 
 export async function loadReadings(db: Db, bookId?: number): Promise<ReadingView[]> {
   const query = db

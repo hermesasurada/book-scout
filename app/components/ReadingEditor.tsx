@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { isYearOnly, type ReadingStatus, type ReadingView, statusLabels } from "../../lib/readings";
+import { Dialog, DialogHeader } from "./Dialog";
 import { Icon } from "./Icon";
-import { toast } from "./Toaster";
+import { toast, toastError } from "./Toaster";
+import { send } from "./api";
 
 type DateMode = "day" | "year" | "unknown";
 const DATE_MODES: Array<{ key: DateMode; label: string }> = [
@@ -32,10 +34,6 @@ export function ReadingEditor({ reading, onClose }: { reading: ReadingView; onCl
   const [currentPage, setCurrentPage] = useState(reading.currentPage?.toString() ?? "");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
   async function save(event: FormEvent) {
     event.preventDefault();
     const thisYear = new Date().getFullYear();
@@ -45,27 +43,21 @@ export function ReadingEditor({ reading, onClose }: { reading: ReadingView; onCl
     }
     setSaving(true);
     try {
-      const response = await fetch(`/api/readings/${reading.id}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          status,
-          datesUnknown: dateMode === "unknown",
-          startedAt: dateMode === "day" ? startedAt || null : null,
-          finishedAt: status !== "finished" ? null : dateMode === "day" ? finishedAt || null : dateMode === "year" ? finishedYear : null,
-          stoppedAt: dateMode === "day" && status === "stopped" ? stoppedAt || null : null,
-          review,
-          memo,
-          currentPage: status === "reading" ? currentPage : null,
-        }),
+      await send(`/api/readings/${reading.id}`, "PATCH", {
+        status,
+        datesUnknown: dateMode === "unknown",
+        startedAt: dateMode === "day" ? startedAt || null : null,
+        finishedAt: status !== "finished" ? null : dateMode === "day" ? finishedAt || null : dateMode === "year" ? finishedYear : null,
+        stoppedAt: dateMode === "day" && status === "stopped" ? stoppedAt || null : null,
+        review,
+        memo,
+        currentPage: status === "reading" ? currentPage : null,
       });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error);
       toast("기록을 저장했습니다.");
       router.refresh();
       onClose();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "저장하지 못했습니다.", "error");
+      toastError(error, "저장하지 못했습니다.");
     } finally {
       setSaving(false);
     }
@@ -73,9 +65,10 @@ export function ReadingEditor({ reading, onClose }: { reading: ReadingView; onCl
 
   async function remove() {
     if (!window.confirm(`‘${reading.title}’ 독서 기록을 삭제할까요?`)) return;
-    const response = await fetch(`/api/readings/${reading.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      toast("삭제하지 못했습니다.", "error");
+    try {
+      await send(`/api/readings/${reading.id}`, "DELETE");
+    } catch (error) {
+      toastError(error, "삭제하지 못했습니다.");
       return;
     }
     toast("독서 기록을 삭제했습니다.");
@@ -84,22 +77,9 @@ export function ReadingEditor({ reading, onClose }: { reading: ReadingView; onCl
   }
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      onClick={(event) => event.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(520px,calc(100vw-24px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40"
-    >
+    <Dialog ref={dialog} onClose={onClose} width="520px">
       <form onSubmit={save} className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12px] text-muted">{reading.round > 1 ? `${reading.round}회독 기록` : "독서 기록"}</p>
-            <h2 className="truncate text-[16px] font-bold">{reading.title}</h2>
-          </div>
-          <button type="button" className="icon-btn" onClick={() => dialog.current?.close()} aria-label="닫기">
-            <Icon name="x" />
-          </button>
-        </div>
+        <DialogHeader label={reading.round > 1 ? `${reading.round}회독 기록` : "독서 기록"} title={reading.title} />
 
         <div className="mt-4 space-y-4">
           <div className="seg w-full" role="group" aria-label="독서 상태">
@@ -197,6 +177,6 @@ export function ReadingEditor({ reading, onClose }: { reading: ReadingView; onCl
           </div>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

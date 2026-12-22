@@ -9,8 +9,10 @@ import { byNumber, byText, reviewTotal, type SortDirection } from "../../lib/lis
 import { dotDate } from "../../lib/readings";
 import { SHELF_VIEW_COOKIE, type ShelfView } from "../../lib/shelfView";
 import { Icon } from "../components/Icon";
-import { leaveList, rememberListUrl } from "../components/listNav";
-import { toast } from "../components/Toaster";
+import { FilterTabs, LIST_OR_GRID, SearchField, SortControl, ViewToggle } from "../components/ListControls";
+import { toast, toastError } from "../components/Toaster";
+import { send } from "../components/api";
+import { leaveList, rememberListUrl, replaceUrl } from "../components/listNav";
 
 export type ShelfBook = {
   id: number;
@@ -118,9 +120,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
     if (q) params.set("q", q);
     if (sort !== "purchased") params.set("sort", sort);
     if (dir !== "desc") params.set("dir", dir);
-    const next = `${window.location.pathname}${params.size ? `?${params}` : ""}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
-    rememberListUrl(next);
+    rememberListUrl(replaceUrl(params));
   }, [state, year, q, sort, dir]);
 
   const counts = useMemo(() => {
@@ -153,20 +153,14 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
     if (!window.confirm(`${label} 내 서재에서 뺄까요?\n구매 이력은 도서 페이지에 남고, 거기서 다시 넣을 수 있습니다.`)) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/shelf", {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookIds: ids }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error);
+      await send("/api/shelf", "DELETE", { bookIds: ids });
       setRemoved((current) => new Set([...current, ...ids]));
       setSelected(new Set());
       setSelecting(false);
       toast(`${ids.length}권을 내 서재에서 뺐습니다.`);
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "삭제하지 못했습니다.", "error");
+      toastError(error, "삭제하지 못했습니다.");
     } finally {
       setBusy(false);
     }
@@ -225,21 +219,9 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
       ) : (
         <>
           <div className="mb-4 flex flex-col gap-2.5">
-            <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-              <div className="seg" role="group" aria-label="읽은 상태">
-                {STATES.map((item) => (
-                  <button key={item.key} aria-pressed={state === item.key} onClick={() => setState(item.key)}>
-                    {item.label}
-                    <span className="count">{counts[item.key]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <FilterTabs label="읽은 상태" items={STATES} value={state} counts={counts} onChange={setState} />
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-40 flex-1 sm:max-w-64">
-                <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
-                <input className="field w-full pl-8" value={q} onChange={(event) => setQ(event.target.value)} placeholder="서재에서 검색" aria-label="서재에서 검색" />
-              </div>
+              <SearchField value={q} onChange={setQ} placeholder="서재에서 검색" label="서재에서 검색" />
               <select className="field" value={year} onChange={(event) => setYear(event.target.value)} aria-label="구매 연도">
                 <option value="">전체 연도</option>
                 {years.map((value) => (
@@ -247,29 +229,8 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
                 ))}
                 {someUnknown && <option value={UNKNOWN}>구매일 모름</option>}
               </select>
-              <div className="flex items-center">
-                <select className="field rounded-r-none" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} aria-label="정렬 기준">
-                  {(Object.keys(sortLabels) as SortKey[]).map((key) => (
-                    <option key={key} value={key}>{sortLabels[key]}</option>
-                  ))}
-                </select>
-                <button
-                  className="field -ml-px grid w-8 place-items-center rounded-l-none px-0 hover:bg-sunken"
-                  onClick={() => setDir(dir === "asc" ? "desc" : "asc")}
-                  aria-label={dir === "asc" ? "오름차순 (눌러서 내림차순)" : "내림차순 (눌러서 오름차순)"}
-                  title={dir === "asc" ? "오름차순" : "내림차순"}
-                >
-                  <Icon name={dir === "asc" ? "arrowUp" : "arrowDown"} className="size-3.5" />
-                </button>
-              </div>
-              <div className="seg ml-auto shrink-0" role="group" aria-label="보기 방식">
-                <button aria-pressed={view === "list"} onClick={() => changeView("list")} aria-label="목록 보기" title="목록 보기">
-                  <Icon name="list" className="size-4" />
-                </button>
-                <button aria-pressed={view === "grid"} onClick={() => changeView("grid")} aria-label="표지 보기" title="표지 보기">
-                  <Icon name="grid" className="size-4" />
-                </button>
-              </div>
+              <SortControl options={Object.entries(sortLabels) as Array<[SortKey, string]>} sort={sort} dir={dir} onSort={setSort} onDir={setDir} />
+              <ViewToggle options={LIST_OR_GRID} value={view} onChange={changeView} />
             </div>
           </div>
 

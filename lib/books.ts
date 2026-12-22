@@ -20,7 +20,6 @@ export type Book = {
   createdAt?: string | null;
   checkedAt?: string | null;
   aladinStatus?: string | null;
-  aladinStore?: string | null;
   aladinPrice?: number | null;
   aladinCount?: number | null;
   checkAladinLink?: string | null;
@@ -28,22 +27,6 @@ export type Book = {
   libraryDueDate?: string | null;
   libraryLocation?: string | null;
   libraryLink?: string | null;
-  checkError?: string | null;
-};
-
-export type SearchBook = {
-  isbn13: string;
-  itemId: string;
-  title: string;
-  author: string;
-  publisher: string;
-  cover: string;
-  aladinLink: string;
-  pubDate: string;
-  priceStandard?: number | null;
-  priceSales?: number | null;
-  salesPoint?: number | null;
-  reviewRank?: number | null;
 };
 
 export const aladinLabels: Record<string, string> = {
@@ -63,7 +46,7 @@ export const libraryLabels: Record<string, string> = {
   error: "확인 실패",
 };
 
-export type Tone = "good" | "warn" | "bad" | "muted";
+type Tone = "good" | "warn" | "bad" | "muted";
 
 export function statusTone(status?: string | null): Tone {
   if (status === "in_stock" || status === "available" || status === "other_available") return "good";
@@ -97,7 +80,7 @@ export function cleanUrl(url?: string | null) {
 // Deep link to the Bojeong library results for this title (mirrors the query
 // the daily checker sends). Books without a checked availability have no
 // library detail page, so only the search results are linkable.
-export function libraryUrl(title: string) {
+function libraryUrl(title: string) {
   const params = new URLSearchParams({
     searchType: "SIMPLE",
     searchCategory: "BOOK",

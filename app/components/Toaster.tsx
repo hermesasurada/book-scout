@@ -12,6 +12,11 @@ export function toast(message: string, tone: ToastItem["tone"] = "default") {
   window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: { message, tone } }));
 }
 
+// A failed request: the server's message when it sent one, else `fallback`.
+export function toastError(error: unknown, fallback: string) {
+  toast(error instanceof Error && error.message ? error.message : fallback, "error");
+}
+
 // Lets the global add-book search tell whichever list is on screen to reload.
 export function notifyBooksChanged() {
   window.dispatchEvent(new Event(BOOKS_CHANGED_EVENT));

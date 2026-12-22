@@ -1,12 +1,9 @@
 // Edition catalog helpers shared by imports: find the Aladin edition for a
 // title/author, and make sure a `books` row exists for an Aladin ItemId.
 import { eq } from "drizzle-orm";
-import type { DrizzleD1Database } from "drizzle-orm/d1";
-import * as schema from "../db/schema";
+import type { Db } from "../db";
+import { books } from "../db/schema";
 import { type AladinProduct, aladinProductLink, type AladinSearchBook, lookupAladinProduct, searchAladin } from "./providers";
-
-type Db = DrizzleD1Database<typeof schema>;
-const { books } = schema;
 
 // Title core for comparison: drop subtitles/edition notes after " - ", ":" or
 // "(", then whitespace and punctuation. Volume numbers stay ("방해자 1").
@@ -63,8 +60,8 @@ function subtitle(title: string) {
 
 const EDITION_NOTE = /에디션|리커버|기념|개정|특별판|한정판|보급판|큰글자|합본|양장/;
 
-export type MatchInput = { title: string; author: string; publisher: string };
-export type MatchResult = { itemId: string; score: number; candidate: AladinSearchBook } | null;
+type MatchInput = { title: string; author: string; publisher: string };
+type MatchResult = { itemId: string; score: number } | null;
 
 function score(input: MatchInput, hit: AladinSearchBook) {
   const core = coreTitle(input.title);
@@ -137,7 +134,7 @@ export async function matchEdition(input: MatchInput): Promise<MatchResult> {
     for (const hit of hits) {
       if (!hit.itemId) continue;
       const value = score(input, hit);
-      if (value >= MIN_SCORE && (!best || value > best.score)) best = { itemId: hit.itemId, score: value, candidate: hit };
+      if (value >= MIN_SCORE && (!best || value > best.score)) best = { itemId: hit.itemId, score: value };
     }
     if (best) break;
   }

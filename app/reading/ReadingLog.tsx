@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { thumb } from "../../lib/books";
 import { type ReadingView, daysBetween, isYearOnly, progress, readingDate, readingPeriod, statusLabels } from "../../lib/readings";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 import { LinkEditionDialog } from "../components/LinkEditionDialog";
-import { leaveList, rememberListUrl } from "../components/listNav";
+import { FilterTabs, SearchField, ViewToggle } from "../components/ListControls";
 import { ReadingEditor } from "../components/ReadingEditor";
 import { ShareCardDialog } from "../components/ShareCardDialog";
-import { toast } from "../components/Toaster";
+import { toast, toastError } from "../components/Toaster";
+import { send } from "../components/api";
+import { leaveList, rememberListUrl, replaceUrl } from "../components/listNav";
 
 type Tab = "all" | "reading" | "finished" | "stopped";
 type View = "list" | "calendar";
@@ -20,6 +22,10 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "reading", label: "읽는 중" },
   { key: "finished", label: "완독" },
   { key: "stopped", label: "중단" },
+];
+const VIEWS: Array<{ key: View; label: string; icon: IconName }> = [
+  { key: "list", label: "목록 보기", icon: "list" },
+  { key: "calendar", label: "독서 달력", icon: "calendar" },
 ];
 const UNKNOWN = "unknown";
 
@@ -43,9 +49,7 @@ export function ReadingLog({ readings, initial, today }: { readings: ReadingView
     if (q) params.set("q", q);
     if (view !== "list") params.set("view", view);
     if (view === "calendar" && month) params.set("month", month);
-    const next = `${window.location.pathname}${params.size ? `?${params}` : ""}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
-    rememberListUrl(next);
+    rememberListUrl(replaceUrl(params));
   }, [tab, year, q, view, month]);
 
   const counts = useMemo(() => {
@@ -94,21 +98,9 @@ export function ReadingLog({ readings, initial, today }: { readings: ReadingView
       </div>
 
       <div className="mb-4 flex flex-col gap-2.5">
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-          <div className="seg" role="group" aria-label="독서 상태">
-            {TABS.map((item) => (
-              <button key={item.key} aria-pressed={tab === item.key} onClick={() => setTab(item.key)}>
-                {item.label}
-                <span className="count">{counts[item.key]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterTabs label="독서 상태" items={TABS} value={tab} counts={counts} onChange={setTab} />
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-40 flex-1 sm:max-w-64">
-            <Icon name="search" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-faint" />
-            <input className="field w-full pl-8" value={q} onChange={(event) => setQ(event.target.value)} placeholder="제목, 저자, 한줄평, 메모" aria-label="독서 기록 검색" />
-          </div>
+          <SearchField value={q} onChange={setQ} placeholder="제목, 저자, 한줄평, 메모" label="독서 기록 검색" />
           {view === "list" && (
             <select className="field" value={year} onChange={(event) => setYear(event.target.value)} aria-label="연도">
               <option value="">전체 연도</option>
@@ -118,14 +110,7 @@ export function ReadingLog({ readings, initial, today }: { readings: ReadingView
               {years.unknown && <option value={UNKNOWN}>날짜 모름</option>}
             </select>
           )}
-          <div className="seg ml-auto" role="group" aria-label="보기 방식">
-            <button aria-pressed={view === "list"} onClick={() => setView("list")} aria-label="목록 보기" title="목록 보기">
-              <Icon name="list" className="size-4" />
-            </button>
-            <button aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="독서 달력" title="독서 달력">
-              <Icon name="calendar" className="size-4" />
-            </button>
-          </div>
+          <ViewToggle options={VIEWS} value={view} onChange={setView} />
         </div>
       </div>
 
@@ -237,15 +222,13 @@ function ReadingNowCard({ reading, today, onEdit, onLink }: { reading: ReadingVi
 
   async function finish() {
     setBusy(true);
-    const response = await fetch(`/api/readings/${reading.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status: "finished" }),
-    });
-    setBusy(false);
-    if (!response.ok) {
-      toast("저장하지 못했습니다.", "error");
+    try {
+      await send(`/api/readings/${reading.id}`, "PATCH", { status: "finished" });
+    } catch (error) {
+      toastError(error, "저장하지 못했습니다.");
       return;
+    } finally {
+      setBusy(false);
     }
     toast(`‘${reading.title}’ 완독! 한줄평을 남겨 보세요.`);
     router.refresh();

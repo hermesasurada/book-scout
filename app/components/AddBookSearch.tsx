@@ -3,16 +3,17 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import type { SearchBook } from "../../lib/books";
+import type { AladinSearchBook } from "../../lib/providers";
 import { Icon } from "./Icon";
-import { notifyBooksChanged, toast } from "./Toaster";
+import { notifyBooksChanged, toast, toastError } from "./Toaster";
+import { send } from "./api";
 
 // Global "find a book on Aladin" field. It sits in the header on every page so
 // adding a book is always the first thing under the menu.
 export function AddBookSearch() {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchBook[] | null>(null);
+  const [results, setResults] = useState<AladinSearchBook[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -53,11 +54,9 @@ export function AddBookSearch() {
     setSearching(true);
     setError("");
     try {
-      const response = await fetch(`/api/aladin/search?q=${encodeURIComponent(q)}`);
-      const data = (await response.json()) as { books?: SearchBook[]; error?: string };
-      if (!response.ok) throw new Error(data.error);
-      setResults(data.books ?? []);
-      if (!data.books?.length) setError("알라딘에서 검색 결과를 찾지 못했습니다.");
+      const { books } = await send<{ books: AladinSearchBook[] }>(`/api/aladin/search?q=${encodeURIComponent(q)}`);
+      setResults(books);
+      if (!books.length) setError("알라딘에서 검색 결과를 찾지 못했습니다.");
     } catch (caught) {
       setResults(null);
       setError(caught instanceof Error && caught.message ? caught.message : "검색하지 못했습니다.");
@@ -67,40 +66,28 @@ export function AddBookSearch() {
   }
 
   // Open the book page (reading, owning and watching all start there).
-  async function openBook(book: SearchBook) {
-    setAdding(book.itemId || book.isbn13);
+  async function openBook(book: AladinSearchBook) {
+    setAdding(book.itemId);
     try {
-      const response = await fetch("/api/books/resolve", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ itemId: book.itemId }),
-      });
-      const data = (await response.json()) as { bookId?: number; error?: string };
-      if (!response.ok || !data.bookId) throw new Error(data.error ?? "도서 정보를 불러오지 못했습니다.");
+      const { bookId } = await send<{ bookId: number }>("/api/books/resolve", "POST", { itemId: book.itemId });
       setResults(null);
-      router.push(`/books/${data.bookId}`);
+      router.push(`/books/${bookId}`);
     } catch (caught) {
-      toast(caught instanceof Error ? caught.message : "도서 정보를 불러오지 못했습니다.", "error");
+      toastError(caught, "도서 정보를 불러오지 못했습니다.");
     } finally {
       setAdding(null);
     }
   }
 
-  async function addToWatchlist(book: SearchBook) {
-    setAdding(book.itemId || book.isbn13);
+  async function addToWatchlist(book: AladinSearchBook) {
+    setAdding(book.itemId);
     try {
-      const response = await fetch("/api/books", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(book),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "저장하지 못했습니다.");
+      await send("/api/books", "POST", { itemId: book.itemId });
       toast(`‘${book.title}’을 관심도서에 담았습니다.`);
       setResults((current) => current?.filter((item) => item !== book) ?? null);
       notifyBooksChanged();
     } catch (caught) {
-      toast(caught instanceof Error ? caught.message : "저장하지 못했습니다.", "error");
+      toastError(caught, "저장하지 못했습니다.");
     } finally {
       setAdding(null);
     }
@@ -135,7 +122,7 @@ export function AddBookSearch() {
           ) : (
             <ul>
               {results?.map((book) => (
-                <li key={book.itemId || book.isbn13} className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-sunken">
+                <li key={book.itemId} className="flex items-center gap-3 rounded-lg px-2.5 py-2 hover:bg-sunken">
                   <div className="cover h-[52px] w-9">{book.cover ? <img src={book.cover} alt="" /> : null}</div>
                   <button className="min-w-0 flex-1 text-left" onClick={() => void openBook(book)} disabled={adding !== null}>
                     <span className="block truncate text-[13.5px] font-semibold hover:underline hover:underline-offset-4">{book.title}</span>
@@ -149,7 +136,7 @@ export function AddBookSearch() {
                     disabled={adding !== null}
                   >
                     <Icon name="bookmark" />
-                    {adding === (book.itemId || book.isbn13) ? "담는 중" : "관심도서"}
+                    {adding === (book.itemId) ? "담는 중" : "관심도서"}
                   </button>
                 </li>
               ))}

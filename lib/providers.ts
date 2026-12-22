@@ -1,4 +1,4 @@
-export type WatchedBook = {
+type WatchedBook = {
   isbn13: string;
   title: string;
   author: string;
@@ -25,7 +25,6 @@ export type AladinSearchBook = {
 export type AladinProduct = {
   itemId: string;
   isbn13: string;
-  isbn: string;
   title: string;
   subTitle: string;
   originalTitle: string;
@@ -45,10 +44,9 @@ export type AladinProduct = {
   reviewCount: number | null;
   page: number | null;
   cover: string;
-  link: string;
 };
 
-export type AladinCheck = {
+type AladinCheck = {
   count: number | null;
   status: "in_stock" | "out_of_stock" | "unconfigured" | "error";
   store: string;
@@ -57,7 +55,7 @@ export type AladinCheck = {
   error?: string;
 };
 
-export type LibraryCheck = {
+type LibraryCheck = {
   status:
     | "available"
     | "loaned"
@@ -266,7 +264,6 @@ export function parseAladinProduct(html: string, itemId: string): AladinProduct 
   return {
     itemId,
     isbn13,
-    isbn: html.match(/[?&]ISBN=(\d{10})\b/)?.[1] ?? "",
     title,
     subTitle,
     originalTitle,
@@ -283,7 +280,6 @@ export function parseAladinProduct(html: string, itemId: string): AladinProduct 
     reviewCount,
     page,
     cover: metaContent(html, "og:image"),
-    link: aladinProductLink(itemId),
   };
 }
 

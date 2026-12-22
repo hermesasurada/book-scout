@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLabels, type ReadingView } from "../../lib/readings";
 import { shareCredits, sharePeriod, sharePublication, shareTitle } from "../../lib/shareText";
+import { Dialog, DialogHeader } from "./Dialog";
 import { Icon } from "./Icon";
 import { toast } from "./Toaster";
 
@@ -25,7 +26,6 @@ export function ShareCardDialog({ reading, onClose }: { reading: ShareReading; o
   const [canCopy] = useState(() => typeof window !== "undefined" && window.isSecureContext && "ClipboardItem" in window);
 
   useEffect(() => {
-    dialog.current?.showModal();
     let objectUrl: string | null = null;
     let cancelled = false;
     renderCard(reading)
@@ -55,22 +55,9 @@ export function ShareCardDialog({ reading, onClose }: { reading: ShareReading; o
   const fileName = `${shareTitle(reading.title).main.replace(/[\\/:*?"<>|]/g, "").slice(0, 60)}-완독.png`;
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      onClick={(event) => event.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(720px,calc(100vw-24px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40"
-    >
+    <Dialog ref={dialog} onClose={onClose} width="720px">
       <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12px] text-muted">완독 이미지</p>
-            <h2 className="truncate text-[16px] font-bold">{reading.title}</h2>
-          </div>
-          <button type="button" className="icon-btn" onClick={() => dialog.current?.close()} aria-label="닫기">
-            <Icon name="x" />
-          </button>
-        </div>
+        <DialogHeader label="완독 이미지" title={reading.title} />
         <div className="mt-4 aspect-video overflow-hidden rounded-lg border border-line bg-sunken">
           {url ? (
             <img src={url} alt={`${reading.title} 완독 이미지`} className="block size-full" />
@@ -98,7 +85,7 @@ export function ShareCardDialog({ reading, onClose }: { reading: ShareReading; o
         </div>
         {!canCopy && <p className="mt-2 text-right text-[11.5px] text-faint">이 주소(http)에서는 브라우저가 클립보드 복사를 막아 저장만 할 수 있습니다.</p>}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 

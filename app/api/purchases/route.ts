@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../db";
-import { books, purchases, watchlist } from "../../../db/schema";
+import { books, purchases } from "../../../db/schema";
 import { today } from "../../../lib/readingInput";
+import { unwatch } from "../../../lib/watchlist";
 
 const CHANNELS = ["aladin_online", "aladin_store", "other"];
 const CONDITIONS = ["new", "used", "ebook"];
@@ -24,7 +25,6 @@ export async function POST(request: Request) {
     .insert(purchases)
     .values({ bookId, purchasedAt, channel, condition, price, store: String(input.store ?? "").slice(0, 100), source: "manual" })
     .returning();
-  // Owned books are not watched.
-  await db.delete(watchlist).where(eq(watchlist.bookId, bookId));
+  await unwatch(db, bookId);
   return Response.json({ purchase }, { status: 201 });
 }

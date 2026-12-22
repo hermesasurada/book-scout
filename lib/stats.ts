@@ -1,6 +1,7 @@
 // Reading-pattern statistics. Pure functions over reading rows so the stats
 // page can switch years instantly and tests can pin the arithmetic.
 import { bookCategory } from "./books";
+import { daysBetween } from "./readings";
 
 export type StatReading = {
   bookId: number | null;
@@ -17,10 +18,6 @@ export type StatReading = {
 };
 
 const DAY = 86400000;
-
-export function daysInclusive(start: string, end: string) {
-  return Math.round((Date.parse(end) - Date.parse(start)) / DAY) + 1;
-}
 
 export function median(values: number[]) {
   if (!values.length) return null;
@@ -42,7 +39,7 @@ export function primaryAuthor(author: string) {
 const hasDay = (reading: StatReading) => reading.finishedAt?.length === 10;
 
 /** Finished with a real date (or year), optionally within a year ("" = all years). */
-export function finishedIn(readings: StatReading[], year: string) {
+function finishedIn(readings: StatReading[], year: string) {
   return readings.filter(
     (reading) => reading.status === "finished" && reading.finishedAt && !reading.datesUnknown && (!year || reading.finishedAt.startsWith(year)),
   );
@@ -50,13 +47,13 @@ export function finishedIn(readings: StatReading[], year: string) {
 
 export function summary(readings: StatReading[], year: string, today: string) {
   const finished = finishedIn(readings, year);
-  const durations = finished.filter((reading) => reading.startedAt && hasDay(reading)).map((reading) => daysInclusive(reading.startedAt!, reading.finishedAt!)).filter((days) => days > 0);
+  const durations = finished.filter(hasDay).flatMap((reading) => daysBetween(reading.startedAt, reading.finishedAt) ?? []);
   const withPages = finished.filter((reading) => reading.pages);
   const pages = withPages.reduce((sum, reading) => sum + (reading.pages ?? 0), 0);
-  const speeds = withPages
-    .filter((reading) => reading.startedAt && hasDay(reading))
-    .map((reading) => (reading.pages ?? 0) / daysInclusive(reading.startedAt!, reading.finishedAt!))
-    .filter((speed) => Number.isFinite(speed) && speed > 0);
+  const speeds = withPages.filter(hasDay).flatMap((reading) => {
+    const days = daysBetween(reading.startedAt, reading.finishedAt);
+    return days ? reading.pages! / days : [];
+  });
   const stopped = readings.filter((reading) => reading.status === "stopped" && (!year || (reading.stoppedAt ?? reading.startedAt ?? "").startsWith(year)));
   const undated = year ? 0 : readings.filter((reading) => reading.status === "finished" && reading.datesUnknown).length;
 

@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { ChangeEvent, useState } from "react";
 import { relativeTime } from "../../lib/books";
 import { Icon } from "../components/Icon";
-import { toast } from "../components/Toaster";
+import { toastError } from "../components/Toaster";
+import { send } from "../components/api";
 
 type Stats = { purchases: number; watchlist: number; lastMailImport: string | null; lastDailyCheck: string | null; dailyCheckStale: boolean };
 type OrdersResult = {
@@ -15,7 +16,7 @@ type OrdersResult = {
   unmatched: string[];
   error?: string;
 };
-type GmailResult = { found: number; skipped: number; parsed: number; added: number; purchases: Array<{ title: string; purchasedAt: string; unwatched: boolean }>; error?: string };
+type GmailResult = { found: number; skipped: number; parsed: number; added: number; purchases: Array<{ title: string; purchasedAt: string; unwatched: boolean }> };
 
 export function Imports({ gmailReady, stats }: { gmailReady: boolean; stats: Stats }) {
   const router = useRouter();
@@ -36,7 +37,7 @@ export function Imports({ gmailReady, stats }: { gmailReady: boolean; stats: Sta
       setOrders(data);
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "가져오지 못했습니다.", "error");
+      toastError(error, "가져오지 못했습니다.");
     } finally {
       setBusy(null);
     }
@@ -46,17 +47,10 @@ export function Imports({ gmailReady, stats }: { gmailReady: boolean; stats: Sta
     setBusy("gmail");
     setGmail(null);
     try {
-      const response = await fetch("/api/import/gmail", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(all ? { all: true } : { days: 30 }),
-      });
-      const data = (await response.json()) as GmailResult;
-      if (!response.ok) throw new Error(data.error);
-      setGmail(data);
+      setGmail(await send<GmailResult>("/api/import/gmail", "POST", all ? { all: true } : { days: 30 }));
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "동기화하지 못했습니다.", "error");
+      toastError(error, "동기화하지 못했습니다.");
     } finally {
       setBusy(null);
     }

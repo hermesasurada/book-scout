@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
-import { books, purchases, watchlist } from "../../../../db/schema";
+import { books, purchases } from "../../../../db/schema";
 import { ensureBookForItem, matchEdition } from "../../../../lib/catalog";
 import { type OrderLine, parseOrderCsv } from "../../../../lib/orderCsv";
 import { samePurchaseExists } from "../../../../lib/purchaseImport";
+import { unwatch } from "../../../../lib/watchlist";
 
 // Import a purchase-history CSV into 내 서재. Each book is matched to its
 // Aladin edition by title/author/publisher; a purchase already recorded for
@@ -43,9 +44,9 @@ export async function POST(request: Request) {
       source: "import",
       sourceKey: `${line.purchasedAt}|${line.orderNo || line.store}|${bookId}`,
     });
-    const removed = await db.delete(watchlist).where(eq(watchlist.bookId, bookId)).returning();
+    const unwatched = await unwatch(db, bookId);
     const [book] = await db.select({ title: books.title }).from(books).where(eq(books.id, bookId));
-    added.push({ title: book?.title ?? line.title, purchasedAt: line.purchasedAt, unwatched: removed.length > 0 });
+    added.push({ title: book?.title ?? line.title, purchasedAt: line.purchasedAt, unwatched });
   }
   return Response.json({ books: parsed.lines.length, skippedGoods: parsed.skipped, added, duplicates, unmatched });
 }

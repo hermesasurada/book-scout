@@ -13,6 +13,8 @@ import {
   topAuthors,
   topCategories,
 } from "../../lib/stats";
+import { FilterTabs } from "../components/ListControls";
+import { replaceUrl } from "../components/listNav";
 
 type Datum = { label: string; value: number };
 
@@ -21,8 +23,7 @@ export function StatsView({ readings, today, initialYear }: { readings: StatRead
   const [year, setYear] = useState(years.includes(initialYear) ? initialYear : "");
 
   useEffect(() => {
-    const next = `${window.location.pathname}${year ? `?year=${year}` : ""}`;
-    if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
+    replaceUrl(new URLSearchParams(year ? { year } : {}));
   }, [year]);
 
   const stats = useMemo(() => summary(readings, year, today), [readings, year, today]);
@@ -54,13 +55,8 @@ export function StatsView({ readings, today, initialYear }: { readings: StatRead
         <h1 className="text-[22px] font-bold tracking-tight">{year ? `${year}년 독서` : "독서 통계"}</h1>
       </div>
 
-      <div className="-mx-4 mb-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <div className="seg" role="group" aria-label="기간">
-          <button aria-pressed={year === ""} onClick={() => setYear("")}>전체</button>
-          {years.map((value) => (
-            <button key={value} aria-pressed={year === value} onClick={() => setYear(value)}>{value}</button>
-          ))}
-        </div>
+      <div className="mb-5">
+        <FilterTabs label="기간" items={["", ...years].map((key) => ({ key, label: key || "전체" }))} value={year} onChange={setYear} />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

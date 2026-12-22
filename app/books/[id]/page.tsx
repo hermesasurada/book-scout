@@ -146,8 +146,6 @@ export default async function BookPage({ params }: Params) {
           <div className="mt-5 flex flex-wrap gap-2">
             <LibraryActions
               bookId={book.id}
-              itemId={book.aladinItemId}
-              isbn13={book.isbn13}
               title={book.title}
               watched={watched}
               owned={owned.length > 0}

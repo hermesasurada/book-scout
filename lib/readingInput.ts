@@ -4,7 +4,7 @@ import type { ReadingStatus } from "../db/schema";
 const STATUSES: ReadingStatus[] = ["reading", "finished", "stopped"];
 const isDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-export type ReadingPatch = Partial<{
+type ReadingPatch = Partial<{
   status: ReadingStatus;
   startedAt: string | null;
   finishedAt: string | null;

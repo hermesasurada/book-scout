@@ -1,7 +1,7 @@
 // Minimal Gmail API client (read-only scope). OAuth client id/secret and the
 // refresh token live only in .dev.vars; see scripts/gmail-auth.mjs.
 
-export type GmailConfig = { clientId?: string; clientSecret?: string; refreshToken?: string };
+type GmailConfig = { clientId?: string; clientSecret?: string; refreshToken?: string };
 
 export function gmailConfigured(config: GmailConfig): config is Required<GmailConfig> {
   return Boolean(config.clientId && config.clientSecret && config.refreshToken);
@@ -59,7 +59,7 @@ function findPart(part: Part, mimeType: string): Part | null {
   return null;
 }
 
-export type GmailMessage = { id: string; subject: string; html: string; date: string };
+type GmailMessage = { id: string; subject: string; html: string; date: string };
 
 export async function getMessage(token: string, id: string): Promise<GmailMessage> {
   const response = await fetch(`${API}/messages/${id}?format=full`, { headers: { authorization: `Bearer ${token}` } });

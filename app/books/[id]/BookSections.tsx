@@ -1,17 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { type ReadingView, readingPeriod, statusLabels } from "../../../lib/readings";
-import { dotDate } from "../../../lib/readings";
+import { FormEvent, useRef, useState } from "react";
+import { today } from "../../../lib/readingInput";
+import { dotDate, type ReadingView, readingPeriod, statusLabels } from "../../../lib/readings";
+import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
 import { ReadingEditor } from "../../components/ReadingEditor";
 import { ShareCardDialog } from "../../components/ShareCardDialog";
-import { toast } from "../../components/Toaster";
+import { toast, toastError } from "../../components/Toaster";
 import { UnknownToggle } from "../../components/UnknownToggle";
+import { send } from "../../components/api";
 
-export type NoteView = { id: number; readingId: number; page: number | null; quote: string; memo: string; createdAt: string };
-export type PurchaseView = {
+type NoteView = { id: number; readingId: number; page: number | null; quote: string; memo: string; createdAt: string };
+type PurchaseView = {
   id: number;
   purchasedAt: string | null;
   channel: string;
@@ -24,17 +26,6 @@ export type PurchaseView = {
 
 const CHANNELS: Record<string, string> = { aladin_online: "알라딘 온라인", aladin_store: "알라딘 매장", other: "기타" };
 const CONDITIONS: Record<string, string> = { new: "새책", used: "중고", ebook: "eBook" };
-
-async function send(url: string, method: string, body?: unknown) {
-  const response = await fetch(url, {
-    method,
-    headers: body ? { "content-type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = (await response.json().catch(() => ({}))) as { error?: string };
-  if (!response.ok) throw new Error(data.error || "요청에 실패했습니다.");
-  return data;
-}
 
 export function ReadingSection({ readings, notes }: { readings: ReadingView[]; notes: NoteView[] }) {
   const [editing, setEditing] = useState<ReadingView | null>(null);
@@ -99,7 +90,7 @@ function Notes({ readingId, notes }: { readingId: number; notes: NoteView[] }) {
       setOpen(false);
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "저장하지 못했습니다.", "error");
+      toastError(error, "저장하지 못했습니다.");
     } finally {
       setSaving(false);
     }
@@ -110,8 +101,8 @@ function Notes({ readingId, notes }: { readingId: number; notes: NoteView[] }) {
     try {
       await send(`/api/notes/${note.id}`, "DELETE");
       router.refresh();
-    } catch {
-      toast("삭제하지 못했습니다.", "error");
+    } catch (error) {
+      toastError(error, "삭제하지 못했습니다.");
     }
   }
 
@@ -165,8 +156,8 @@ export function PurchaseSection({ purchases }: { purchases: PurchaseView[] }) {
     try {
       await send(`/api/purchases/${purchase.id}`, "DELETE");
       router.refresh();
-    } catch {
-      toast("삭제하지 못했습니다.", "error");
+    } catch (error) {
+      toastError(error, "삭제하지 못했습니다.");
     }
   }
 
@@ -196,8 +187,6 @@ export function PurchaseSection({ purchases }: { purchases: PurchaseView[] }) {
 // 읽기 시작 / 소장 등록 / 관심도서 — the actions for a book that is not only watched.
 export function LibraryActions({
   bookId,
-  itemId,
-  isbn13,
   title,
   watched,
   owned,
@@ -206,8 +195,6 @@ export function LibraryActions({
   hiddenFromShelf,
 }: {
   bookId: number;
-  itemId: string;
-  isbn13: string;
   title: string;
   watched: boolean;
   owned: boolean;
@@ -228,7 +215,7 @@ export function LibraryActions({
       toast(done);
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "요청에 실패했습니다.", "error");
+      toastError(error, "요청에 실패했습니다.");
     } finally {
       setBusy(false);
     }
@@ -249,7 +236,7 @@ export function LibraryActions({
         </button>
       )}
       {!watched && !owned && (
-        <button className="btn" disabled={busy} onClick={() => void run(() => send("/api/books", "POST", { itemId, isbn13, title }), "관심도서에 담았습니다.")}>
+        <button className="btn" disabled={busy} onClick={() => void run(() => send("/api/books", "POST", { bookId }), "관심도서에 담았습니다.")}>
           <Icon name="bookmark" />
           관심도서
         </button>
@@ -282,16 +269,12 @@ export function LibraryActions({
 function PurchaseDialog({ bookId, title, onClose }: { bookId: number; title: string; onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [purchasedAt, setPurchasedAt] = useState(() => new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10));
+  const [purchasedAt, setPurchasedAt] = useState(today);
   const [dateUnknown, setDateUnknown] = useState(false);
   const [channel, setChannel] = useState("other");
   const [condition, setCondition] = useState("new");
   const [price, setPrice] = useState("");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -302,19 +285,14 @@ function PurchaseDialog({ bookId, title, onClose }: { bookId: number; title: str
       router.refresh();
       dialog.current?.close();
     } catch (error) {
-      toast(error instanceof Error ? error.message : "저장하지 못했습니다.", "error");
+      toastError(error, "저장하지 못했습니다.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      onClick={(event) => event.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(420px,calc(100vw-24px))] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/40"
-    >
+    <Dialog ref={dialog} onClose={onClose} width="420px">
       <form onSubmit={save} className="space-y-4 p-5">
         <div>
           <p className="text-[12px] text-muted">소장 등록</p>
@@ -358,6 +336,6 @@ function PurchaseDialog({ bookId, title, onClose }: { bookId: number; title: str
           <button className="btn btn-primary" disabled={saving}>등록</button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

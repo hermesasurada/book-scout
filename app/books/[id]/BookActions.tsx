@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
-import { toast } from "../../components/Toaster";
+import { toast, toastError } from "../../components/Toaster";
+import { send } from "../../components/api";
 import { consumeCameFromList, listLabel, listReturnUrl } from "../../components/listNav";
 
 // Back to the list position the reader left (filter, sort, page, scroll).
@@ -43,17 +44,11 @@ export function BookActions({ bookId, title, aladinLink, watched }: { bookId: nu
   async function check() {
     setChecking(true);
     try {
-      const response = await fetch("/api/checks", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookId }),
-      });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(data.error);
+      await send("/api/checks", "POST", { bookId });
       toast("상태를 새로 확인했습니다.");
       router.refresh();
     } catch (error) {
-      toast(error instanceof Error && error.message ? error.message : "상태 확인에 실패했습니다.", "error");
+      toastError(error, "상태 확인에 실패했습니다.");
     } finally {
       setChecking(false);
     }
@@ -61,9 +56,10 @@ export function BookActions({ bookId, title, aladinLink, watched }: { bookId: nu
 
   async function unwatch() {
     if (!window.confirm(`‘${title}’을 관심도서에서 삭제할까요?`)) return;
-    const response = await fetch(`/api/books?id=${bookId}`, { method: "DELETE" });
-    if (!response.ok) {
-      toast("삭제하지 못했습니다.", "error");
+    try {
+      await send(`/api/books?id=${bookId}`, "DELETE");
+    } catch (error) {
+      toastError(error, "삭제하지 못했습니다.");
       return;
     }
     toast("관심도서에서 삭제했습니다.");

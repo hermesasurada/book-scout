@@ -4,9 +4,9 @@
 // Item rows link each product as wproduct.aspx?ItemId=…, so no title matching
 // is needed. Shipping notices repeat the items and are ignored by subject.
 
-export type MailKind = "online" | "store";
+type MailKind = "online" | "store";
 
-export type PurchaseLine = {
+type PurchaseLine = {
   itemId: string;
   title: string;
   quantity: number;
@@ -23,7 +23,7 @@ export type ParsedPurchaseMail = {
   lines: PurchaseLine[];
 };
 
-export function mailKind(subject: string): MailKind | null {
+function mailKind(subject: string): MailKind | null {
   if (/주문을\s*접수/.test(subject)) return "online";
   if (/중고매장\s*구매내용/.test(subject)) return "store";
   return null;

@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { eq, sql } from "drizzle-orm";
-import type { getDb } from "../db";
+import type { Db } from "../db";
 import { books, checks, watchlist } from "../db/schema";
 import { productDetails } from "./catalog";
 import {
@@ -12,16 +12,15 @@ import {
   lookupAladinProduct,
 } from "./providers";
 
-type Db = Awaited<ReturnType<typeof getDb>>;
 type Book = typeof books.$inferSelect;
 type RuntimeEnv = { ALADIN_STORE_CODE?: string; ALADIN_STORE_NAME?: string };
 
 // Make sure a book has its Aladin ItemId (parsed from the stored link, or
 // found via a site search for bulk-imported rows), then refresh metadata from
 // the product page. Static fields are filled only when missing; price, sales
-// point and rating are refreshed when forced (single-book / coversOnly) or
-// when anything is still missing — the full daily run stays light.
-export async function enrichBook(db: Db, book: Book, force: boolean): Promise<string> {
+// point and rating are refreshed when forced (single-book check) or when
+// anything is still missing — the full daily run stays light.
+async function enrichBook(db: Db, book: Book, force: boolean): Promise<string> {
   const itemId = book.aladinItemId || aladinItemIdFromLink(book.aladinLink) || (await findAladinItemId(book.isbn13));
   if (!itemId) return "";
   const set: Partial<typeof books.$inferInsert> = { aladinItemId: itemId, aladinLink: aladinProductLink(itemId) };

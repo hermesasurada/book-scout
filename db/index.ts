@@ -225,6 +225,8 @@ async function migrate(db: D1Database) {
 
 let initialization: Promise<void> | undefined;
 
+export type Db = Awaited<ReturnType<typeof getDb>>;
+
 export async function getDb() {
   if (!env.DB) {
     throw new Error("Cloudflare D1 binding `DB` is unavailable.");

@@ -1,13 +1,11 @@
 // Turn a parsed Aladin purchase mail into purchase rows. Owned books stop
 // being watched — there is nothing left to find for them.
 import { and, eq } from "drizzle-orm";
-import type { DrizzleD1Database } from "drizzle-orm/d1";
-import * as schema from "../db/schema";
+import type { Db } from "../db";
+import { books, mailImports, purchases } from "../db/schema";
 import type { ParsedPurchaseMail } from "./aladinMail";
 import { ensureBookForItem } from "./catalog";
-
-type Db = DrizzleD1Database<typeof schema>;
-const { books, mailImports, purchases, watchlist } = schema;
+import { unwatch } from "./watchlist";
 
 // One purchase per book per day: the same order can arrive from the mail sync
 // and from an imported purchase list.
@@ -47,9 +45,9 @@ export async function recordPurchaseMail(db: Db, messageId: string, mail: Parsed
       .onConflictDoNothing()
       .returning({ id: purchases.id });
     if (!inserted.length) continue;
-    const removed = await db.delete(watchlist).where(eq(watchlist.bookId, bookId)).returning({ bookId: watchlist.bookId });
+    const unwatched = await unwatch(db, bookId);
     const [book] = await db.select({ title: books.title }).from(books).where(eq(books.id, bookId));
-    recorded.push({ bookId, title: book?.title ?? line.title, purchasedAt: mail.purchasedAt, unwatched: removed.length > 0 });
+    recorded.push({ bookId, title: book?.title ?? line.title, purchasedAt: mail.purchasedAt, unwatched });
   }
   await db
     .insert(mailImports)

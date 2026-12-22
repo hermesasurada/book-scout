@@ -13,6 +13,13 @@ function session() {
   }
 }
 
+// Put a page's filters in the address bar without a navigation; returns the URL.
+export function replaceUrl(params: URLSearchParams) {
+  const next = `${window.location.pathname}${params.size ? `?${params}` : ""}`;
+  if (next !== `${window.location.pathname}${window.location.search}`) window.history.replaceState(window.history.state, "", next);
+  return next;
+}
+
 export function rememberListUrl(url: string) {
   session()?.setItem(URL_KEY, url);
 }

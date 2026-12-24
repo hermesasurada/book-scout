@@ -16,7 +16,7 @@ type OrdersResult = {
   unmatched: string[];
   error?: string;
 };
-type GmailResult = { found: number; skipped: number; parsed: number; added: number; purchases: Array<{ title: string; purchasedAt: string; unwatched: boolean }> };
+type GmailResult = { found: number; skipped: number; added: number; purchases: Array<{ title: string; purchasedAt: string; unwatched: boolean }> };
 
 export function Imports({ gmailReady, stats }: { gmailReady: boolean; stats: Stats }) {
   const router = useRouter();

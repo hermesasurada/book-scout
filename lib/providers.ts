@@ -4,7 +4,6 @@ type WatchedBook = {
   isbn13: string;
   title: string;
   author: string;
-  publisher: string;
   aladinItemId?: string | null;
   aladinLink?: string | null;
 };

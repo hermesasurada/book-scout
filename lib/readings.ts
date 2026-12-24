@@ -17,8 +17,6 @@ export type ReadingView = {
   review: string;
   memo: string;
   currentPage: number | null;
-  matchStatus: string;
-  source: string;
   cover: string | null;
   pubDate: string | null;
   isbn13: string | null;

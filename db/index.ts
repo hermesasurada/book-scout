@@ -14,9 +14,8 @@ type Migration = {
 };
 
 // Ordered, append-only. Each migration runs once per database and is recorded
-// in `schema_migrations`; never edit an applied entry — add a new one.
-// `drizzle/` keeps the generated history for types only; this list is what
-// actually shapes the runtime database.
+// in `schema_migrations`; never edit an applied entry — add a new one, and
+// keep the column types in `schema.ts` in step.
 const MIGRATIONS: Migration[] = [
   {
     id: 1,

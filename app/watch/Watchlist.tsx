@@ -29,7 +29,7 @@ import { leaveList, rememberListUrl, replaceUrl, takeSavedScroll } from "../comp
 const PAGE_SIZE = 20;
 // Bump the version whenever the Book shape changes, so readers are not served
 // an old-shape cache for the instant before revalidation lands.
-const CACHE_VERSION = 4;
+const CACHE_VERSION = 5;
 const CACHE_KEY = `bookscout:books:v${CACHE_VERSION}`;
 const STALE_CACHE_KEYS = ["bookscout:books", ...Array.from({ length: CACHE_VERSION - 1 }, (_, i) => `bookscout:books:v${i + 1}`)];
 const VIEW_KEY = "bookscout:watch-view";

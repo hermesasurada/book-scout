@@ -9,7 +9,6 @@ export type Book = {
   publisher: string;
   cover: string;
   aladinLink: string;
-  aladinItemId?: string | null;
   pubDate?: string | null;
   category?: string | null;
   priceSales?: number | null;
@@ -17,7 +16,6 @@ export type Book = {
   reviewRank?: number | null;
   commentCount?: number | null;
   reviewCount?: number | null;
-  createdAt?: string | null;
   checkedAt?: string | null;
   aladinStatus?: string | null;
   aladinPrice?: number | null;

@@ -34,19 +34,16 @@ export async function POST(request: Request) {
       rows.forEach((row) => seen.add(row.id));
     }
     const recorded: RecordedPurchase[] = [];
-    let parsed = 0;
     // Oldest first, so watchlist removals and purchase ids follow real order.
     for (const id of ids.filter((messageId) => !seen.has(messageId)).reverse()) {
       const message = await getMessage(token, id);
       const mail = parsePurchaseMail(message.subject, message.html, message.date);
       if (!mail) continue;
-      parsed += 1;
       recorded.push(...(await recordPurchaseMail(db, id, mail)));
     }
     return Response.json({
       found: ids.length,
       skipped: seen.size,
-      parsed,
       added: recorded.length,
       purchases: recorded,
     });

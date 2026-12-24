@@ -21,8 +21,6 @@ export async function loadReadings(db: Db, bookId?: number): Promise<ReadingView
       review: readings.review,
       memo: readings.memo,
       currentPage: readings.currentPage,
-      matchStatus: readings.matchStatus,
-      source: readings.source,
       cover: books.cover,
       pubDate: books.pubDate,
       isbn13: books.isbn13,

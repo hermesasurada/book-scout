@@ -20,6 +20,7 @@ import {
   usedDiscount,
 } from "../../lib/books";
 import { byNumber, byText, reviewTotal, type SortDirection } from "../../lib/listSort";
+import { dotDate } from "../../lib/readings";
 import { Icon } from "../components/Icon";
 import { FilterTabs, LIST_OR_GRID, SearchField, SortControl, ViewToggle } from "../components/ListControls";
 import { onBooksChanged, toast, toastError } from "../components/Toaster";
@@ -446,8 +447,10 @@ function BookRow({
         <Link href={`/books/${book.id}`} onClick={leaveList} className="block truncate text-[14.5px] font-semibold hover:underline hover:underline-offset-4">
           {book.title}
         </Link>
-        <p className="truncate text-[12.5px] text-muted">
-          {[book.author, book.publisher, book.pubDate?.slice(0, 4)].filter(Boolean).join(" · ")}
+        {/* Only the names are cut on a narrow screen; the month stays. */}
+        <p className="flex text-[12.5px] text-muted">
+          <span className="truncate">{[book.author, book.publisher].filter(Boolean).join(" · ")}</span>
+          {book.pubDate && <span className="tabular shrink-0 whitespace-pre"> · {dotDate(book.pubDate.slice(0, 7))}</span>}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] text-muted">
           {category && <span className="chip">{category}</span>}

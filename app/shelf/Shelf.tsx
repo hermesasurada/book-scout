@@ -64,8 +64,14 @@ const comparators: Record<SortKey, (dir: SortDirection) => (a: ShelfBook, b: She
   resale: (dir) => byNumber((book) => book.priceBest, dir),
 };
 
+// Books not looked up yet (or eBooks) match neither.
+const resaleFilters: Record<string, { label: string; match: (book: ShelfBook) => boolean }> = {
+  yes: { label: "매입 가능", match: (book) => Boolean(book.priceBest) },
+  no: { label: "매입 불가", match: (book) => Boolean(book.resaleStatus) && !book.priceBest },
+};
+
 type View = ShelfView;
-type Initial = { state: string; year: string; q: string; sort: string; dir: string; view: View };
+type Initial = { state: string; year: string; resale: string; q: string; sort: string; dir: string; view: View };
 const UNKNOWN = "unknown";
 const VIEW_KEY = "bookscout:shelf-view";
 function rememberView(view: View) {
@@ -120,6 +126,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
   }
   const [state, setState] = useState<State>(STATES.some((item) => item.key === initial.state) ? (initial.state as State) : "all");
   const [year, setYear] = useState(initial.year);
+  const [resale, setResale] = useState(initial.resale in resaleFilters ? initial.resale : "");
   const [q, setQ] = useState(initial.q);
   const [sort, setSort] = useState<SortKey>(initial.sort in sortLabels ? (initial.sort as SortKey) : "purchased");
   const [dir, setDir] = useState<SortDirection>(initial.dir === "asc" ? "asc" : "desc");
@@ -128,11 +135,12 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
     const params = new URLSearchParams();
     if (state !== "all") params.set("state", state);
     if (year) params.set("year", year);
+    if (resale) params.set("resale", resale);
     if (q) params.set("q", q);
     if (sort !== "purchased") params.set("sort", sort);
     if (dir !== "desc") params.set("dir", dir);
     rememberListUrl(replaceUrl(params));
-  }, [state, year, q, sort, dir]);
+  }, [state, year, resale, q, sort, dir]);
 
   const counts = useMemo(() => {
     const result: Record<State, number> = { all: books.length, unread: 0, reading: 0, finished: 0 };
@@ -152,6 +160,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
       if (state === "reading" && book.readState !== "reading") return false;
       if (state === "finished" && book.readState !== "finished") return false;
       if (year === UNKNOWN ? book.purchasedAt : year && !book.purchasedAt?.startsWith(year)) return false;
+      if (resale && !resaleFilters[resale].match(book)) return false;
       if (q.trim() && !`${book.title} ${book.author} ${book.publisher}`.toLowerCase().includes(q.trim().toLowerCase())) return false;
       return true;
     })
@@ -239,6 +248,12 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
                   <option key={value} value={value}>{value}년</option>
                 ))}
                 {someUnknown && <option value={UNKNOWN}>구매일 모름</option>}
+              </select>
+              <select className="field" value={resale} onChange={(event) => setResale(event.target.value)} aria-label="중고 매입 여부">
+                <option value="">매입 전체</option>
+                {Object.entries(resaleFilters).map(([key, { label }]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
               </select>
               <SortControl options={Object.entries(sortLabels) as Array<[SortKey, string]>} sort={sort} dir={dir} onSort={setSort} onDir={setDir} />
               <ViewToggle options={LIST_OR_GRID} value={view} onChange={changeView} />

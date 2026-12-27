@@ -45,5 +45,5 @@ export default async function ShelfPage({ searchParams }: { searchParams: Search
     .orderBy(desc(sql`max(${purchases.purchasedAt})`), desc(books.id));
   const view = shelfViewFrom((await cookies()).get(SHELF_VIEW_COOKIE)?.value);
   const one = (key: string) => (typeof params[key] === "string" ? (params[key] as string) : "");
-  return <Shelf books={rows.map((row) => ({ ...row, purchaseCount: Number(row.purchaseCount) })) as ShelfBook[]} initial={{ state: one("state"), year: one("year"), q: one("q"), sort: one("sort"), dir: one("dir"), view }} />;
+  return <Shelf books={rows.map((row) => ({ ...row, purchaseCount: Number(row.purchaseCount) })) as ShelfBook[]} initial={{ state: one("state"), year: one("year"), resale: one("resale"), q: one("q"), sort: one("sort"), dir: one("dir"), view }} />;
 }

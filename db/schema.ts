@@ -158,3 +158,17 @@ export const shelfHidden = sqliteTable("shelf_hidden", {
   bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
   hiddenAt: text("hidden_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+export type ResaleStatus = "buying" | "refused" | "unlisted";
+
+/** 알라딘 중고 매입 — the latest quote for each 내 서재 book. */
+export const resaleQuotes = sqliteTable("resale_quotes", {
+  bookId: integer("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
+  /** buying | refused (매입불가) | unlisted (not in Aladin's sell search) */
+  status: text("status").$type<ResaleStatus>().notNull(),
+  /** 매입가 by condition: 최상 / 상 / 중. Null unless buying. */
+  priceBest: integer("price_best"),
+  priceGood: integer("price_good"),
+  priceFair: integer("price_fair"),
+  checkedAt: text("checked_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});

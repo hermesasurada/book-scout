@@ -190,6 +190,21 @@ const MIGRATIONS: Migration[] = [
       "CREATE INDEX purchases_book_idx ON purchases (book_id)",
     ],
   },
+  {
+    // What Aladin pays today for a used copy of each 내 서재 book (latest only).
+    id: 7,
+    name: "resale-quotes",
+    statements: [
+      `CREATE TABLE resale_quotes (
+        book_id INTEGER PRIMARY KEY NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        status TEXT NOT NULL,
+        price_best INTEGER,
+        price_good INTEGER,
+        price_fair INTEGER,
+        checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+    ],
+  },
 ];
 
 async function migrate(db: D1Database) {

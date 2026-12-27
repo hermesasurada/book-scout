@@ -3,6 +3,8 @@ import test from "node:test";
 import { parsePurchaseMail } from "../lib/aladinMail";
 import { authorNames, coreTitle } from "../lib/catalog";
 import { parseCsv } from "../lib/csv";
+import { resaleLabel } from "../lib/books";
+import { parseResale } from "../lib/providers";
 import { readingPatch } from "../lib/readingInput";
 
 test("CSV: quoted commas, doubled quotes and newlines", () => {
@@ -94,4 +96,24 @@ test("reading edit: 날짜 모름 clears the dates, 완독 연도만 허용", ()
   assert.deepEqual(readingPatch({ datesUnknown: false, startedAt: "2026-10-01" }), { datesUnknown: false, startedAt: "2026-10-01" });
   assert.deepEqual(readingPatch({ finishedAt: "2019" }), { finishedAt: "2019" });
   assert.equal(typeof readingPatch({ startedAt: "2019" }), "string");
+});
+
+test("매입가: the edition with our ItemId, 매입불가 at 0원, and unreadable pages throw", () => {
+  const edition = (itemId: string, prices: string[]) =>
+    `<tr><td valign="top" width="25"></td><td><a href="https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=${itemId}"><img/></a></td>${["19,800", ...prices]
+      .map((price) => `<td width="25%" class="c2b_tablet3">${price}원</td>`)
+      .join("")}</tr>`;
+  const page = `<table id="searchResult">${edition("1", ["2,100", "1,900", "1,600"])}${edition("22", ["1,700", "1,700", "1,700"])}${edition("3", ["0", "0", "0"])}</table>`;
+  assert.deepEqual(parseResale(page, "1"), { status: "buying", priceBest: 2100, priceGood: 1900, priceFair: 1600 });
+  assert.equal(parseResale(page, "22").priceBest, 1700);
+  assert.deepEqual(parseResale(page, "3"), { status: "refused", priceBest: null, priceGood: null, priceFair: null });
+  assert.equal(parseResale(page, "2").status, "unlisted");
+  assert.equal(parseResale("'978' 에 대한 검색결과가 없습니다.", "1").status, "unlisted");
+  assert.throws(() => parseResale("<html>점검 중</html>", "1"));
+  assert.throws(() => parseResale('<table id="searchResult"><td valign="top" width="25">ItemId=1</td></table>', "1"));
+
+  assert.equal(resaleLabel({ resaleStatus: "buying", priceBest: 9300, priceFair: 7400 }), "매입가 7,400~9,300원");
+  assert.equal(resaleLabel({ resaleStatus: "buying", priceBest: 2400, priceFair: 2400 }), "매입가 2,400원");
+  assert.equal(resaleLabel({ resaleStatus: "refused", priceBest: null, priceFair: null }), "매입 불가");
+  assert.equal(resaleLabel({ resaleStatus: null, priceBest: null, priceFair: null }), "");
 });

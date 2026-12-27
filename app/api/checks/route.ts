@@ -5,8 +5,8 @@ import { dueForRefresh } from "../../../lib/dailyCheck";
 import { checkBook } from "../../../lib/watchCheck";
 
 // Check every watched book, or just { bookId }. A single check also refreshes
-// the book's Aladin details; a full run refreshes a seventh of them. Only watched books are
-// checked; owned or merely-read books are not.
+// the book's Aladin details; a full run refreshes a seventh of
+// them. Only watched books are checked; owned or merely-read books are not.
 export async function POST(request: Request) {
   const { bookId } = (await request.json().catch(() => ({}))) as { bookId?: number };
   const db = await getDb();

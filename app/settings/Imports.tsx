@@ -62,7 +62,7 @@ export function Imports({ gmailReady, stats }: { gmailReady: boolean; stats: Sta
 
       <section className="card p-5">
         <h2 className="text-[15px] font-semibold">일일 점검</h2>
-        <p className="mt-1 text-[13px] text-muted">매일 08:00에 DB 백업, 구매 메일 확인, 관심도서 재고·대출 점검을 합니다.</p>
+        <p className="mt-1 text-[13px] text-muted">매일 08:00에 DB 백업, 구매 메일 확인, 내 서재 중고 매입가 확인, 관심도서 재고·대출 점검을 합니다.</p>
         <p className="mt-2 text-[12.5px] text-faint">마지막 전체 점검 {stats.lastDailyCheck ? relativeTime(stats.lastDailyCheck) : "없음"}</p>
         {stats.dailyCheckStale && (
           <div className="mt-3 rounded-lg bg-warn-soft p-3 text-[13px] text-ink-2">

@@ -1,4 +1,4 @@
-import { primaryAuthor } from "./books";
+import { aladinSellLink, primaryAuthor } from "./books";
 
 type WatchedBook = {
   isbn13: string;
@@ -362,6 +362,38 @@ type LibraryItem = {
 
 const LIB_RESULT = "https://lib.yongin.go.kr/bojeong/menu/14328/program/30012/plusSearchResultList.do";
 const LIB_DETAIL = "https://lib.yongin.go.kr/bojeong/menu/14328/program/30012/plusSearchResultDetail.do";
+export type ResaleQuote = {
+  status: "buying" | "refused" | "unlisted";
+  priceBest: number | null;
+  priceGood: number | null;
+  priceFair: number | null;
+};
+
+const NO_QUOTE = { priceBest: null, priceGood: null, priceFair: null };
+
+// "알라딘에 중고 팔기" search results: one block per edition with 정가 and the
+// 최상/상/중 매입가. One ISBN can return several editions, so pick by ItemId.
+// A refused book is listed at 0원. Throws when the page is not recognised, so
+// a layout change never reads as "매입불가".
+export function parseResale(html: string, itemId: string): ResaleQuote {
+  const start = html.indexOf('id="searchResult"');
+  if (start < 0) {
+    if (html.includes("검색결과가 없습니다")) return { status: "unlisted", ...NO_QUOTE };
+    throw new Error("알라딘 매입가 페이지를 읽지 못했습니다.");
+  }
+  const editions = html.slice(start).split('<td valign="top" width="25">').slice(1);
+  const edition = editions.find((block) => block.match(/ItemId=(\d+)/)?.[1] === itemId);
+  if (!edition) return { status: "unlisted", ...NO_QUOTE };
+  const cells = [...edition.matchAll(/class="c2b_tablet3"[^>]*>\s*([\d,]+)원/g)].map((match) => toNumber(match[1]));
+  if (cells.length < 4) throw new Error("알라딘 매입가 표를 읽지 못했습니다.");
+  const [, priceBest, priceGood, priceFair] = cells;
+  return priceBest ? { status: "buying", priceBest, priceGood, priceFair } : { status: "refused", ...NO_QUOTE };
+}
+
+export async function lookupResale(isbn13: string, itemId: string): Promise<ResaleQuote> {
+  return parseResale(await fetchWeb(aladinSellLink(isbn13)), itemId);
+}
+
 const LIB_HEADERS = { "user-agent": "Mozilla/5.0 BookScout/1.0" };
 
 // Reduce a title to its core for equality checks: drop the subtitle (after a

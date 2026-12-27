@@ -2,7 +2,7 @@
 set -eu
 
 # 서버(상시 구동)와 매일 오전 8시 일일 점검을 launchd로 등록한다.
-# 일일 점검(check-daily.sh): DB 백업 → 구매 메일 동기화 → 관심도서 재고·대출 점검.
+# 일일 점검(check-daily.sh): DB 백업 → 구매 메일 동기화 → 내 서재 중고 매입가 확인 → 관심도서 재고·대출 점검.
 
 LAUNCH_AGENTS="$HOME/Library/LaunchAgents"
 mkdir -p "$LAUNCH_AGENTS"

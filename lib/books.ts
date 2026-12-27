@@ -142,6 +142,21 @@ export function ratingText(book: Pick<Book, "reviewRank" | "commentCount" | "rev
   return `${book.reviewRank.toFixed(1)}${counts}`;
 }
 
+/** Aladin's "중고 팔기" search for one book; "All" also covers foreign books. */
+export function aladinSellLink(isbn13: string) {
+  return `https://www.aladin.co.kr/shop/usedshop/wc2b_search.aspx?ActionType=1&SearchTarget=All&KeyWord=${isbn13}`;
+}
+
+// "매입가 7,400~9,300원" (중~최상), "매입가 2,400원" when every grade pays the
+// same, "매입 불가"; "" when the book has not been looked up.
+export function resaleLabel(quote: { resaleStatus: string | null; priceBest: number | null; priceFair: number | null }) {
+  if (quote.resaleStatus === "refused") return "매입 불가";
+  if (quote.resaleStatus === "unlisted") return "매입 정보 없음";
+  if (!quote.priceBest) return "";
+  const low = quote.priceFair && quote.priceFair < quote.priceBest ? `${quote.priceFair.toLocaleString()}~` : "";
+  return `매입가 ${low}${quote.priceBest.toLocaleString()}원`;
+}
+
 // "피터 린치, 존 로스차일드 (지은이), 고영태 (옮긴이)" / "김초엽 지음" → the first
 // author alone. (No \b after a role: it never matches next to Hangul.)
 export function primaryAuthor(author: string) {

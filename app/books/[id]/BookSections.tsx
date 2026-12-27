@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useRef, useState } from "react";
 import { today } from "../../../lib/readingInput";
+import { aladinSellLink, relativeTime } from "../../../lib/books";
 import { dotDate, type ReadingView, readingPeriod, statusLabels } from "../../../lib/readings";
 import { Dialog } from "../../components/Dialog";
 import { Icon } from "../../components/Icon";
@@ -184,6 +185,60 @@ export function PurchaseSection({ purchases }: { purchases: PurchaseView[] }) {
   );
 }
 
+type ResaleView = { status: string; priceBest: number | null; priceGood: number | null; priceFair: number | null; checkedAt: string };
+
+// 알라딘 중고 매입가 for an owned book, by condition.
+export function ResaleSection({ bookId, isbn13, quote }: { bookId: number; isbn13: string; quote: ResaleView | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function refresh() {
+    setBusy(true);
+    try {
+      await send("/api/resale", "POST", { bookId });
+      router.refresh();
+    } catch (error) {
+      toastError(error, "매입가를 확인하지 못했습니다.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const grades = [["최상", quote?.priceBest], ["상", quote?.priceGood], ["중", quote?.priceFair]] as const;
+  return (
+    <section className="mt-8">
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h2 className="text-[15px] font-semibold">알라딘 중고 매입가</h2>
+        <span className="text-[12px] text-muted">{quote ? `마지막 확인 ${relativeTime(quote.checkedAt)}` : "아직 확인하지 않음"}</span>
+      </div>
+      <div className="card flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+        {quote?.status === "buying" ? (
+          <dl className="flex gap-6">
+            {grades.map(([grade, price]) => (
+              <div key={grade}>
+                <dt className="text-[12px] text-muted">{grade}</dt>
+                <dd className="tabular text-[15px] font-semibold">{price ? `${price.toLocaleString()}원` : "—"}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="text-[13.5px] text-muted">{quote ? (quote.status === "refused" ? "지금은 알라딘이 매입하지 않는 책입니다." : "알라딘 중고 팔기에서 찾지 못했습니다.") : "매일 점검 때 확인합니다."}</p>
+        )}
+        <div className="ml-auto flex gap-2">
+          <button className="btn" disabled={busy} onClick={() => void refresh()}>
+            <Icon name="refresh" className={busy ? "spin" : undefined} />
+            다시 확인
+          </button>
+          <a className="btn" href={aladinSellLink(isbn13)} target="_blank" rel="noreferrer">
+            <Icon name="external" />
+            중고 팔기
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // 읽기 시작 / 소장 등록 / 관심도서 — the actions for a book that is not only watched.
 export function LibraryActions({
   bookId,
@@ -284,6 +339,8 @@ function PurchaseDialog({ bookId, title, onClose }: { bookId: number; title: str
       toast("소장 도서로 등록했습니다.");
       router.refresh();
       dialog.current?.close();
+      // Look up its 매입가 right away; if that fails the daily run retries.
+      void send("/api/resale", "POST", { bookId }).then(() => router.refresh(), () => undefined);
     } catch (error) {
       toastError(error, "저장하지 못했습니다.");
     } finally {

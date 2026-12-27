@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { thumb } from "../../lib/books";
+import { resaleLabel, thumb } from "../../lib/books";
 import { byNumber, byText, reviewTotal, type SortDirection } from "../../lib/listSort";
 import { dotDate } from "../../lib/readings";
 import { SHELF_VIEW_COOKIE, type ShelfView } from "../../lib/shelfView";
@@ -25,6 +25,10 @@ export type ShelfBook = {
   reviewRank: number | null;
   commentCount: number | null;
   reviewCount: number | null;
+  /** What Aladin pays for a used copy; all null until looked up. */
+  resaleStatus: string | null;
+  priceBest: number | null;
+  priceFair: number | null;
   /** null = 구매일 모름 */
   purchasedAt: string | null;
   purchaseCount: number;
@@ -41,14 +45,15 @@ const STATES: Array<{ key: State; label: string }> = [
   { key: "finished", label: "읽음" },
 ];
 
-// Same sort control as 관심도서; store and library keys don't apply to owned books.
-type SortKey = "purchased" | "published" | "sales" | "rating" | "reviews";
+// Same sort control as 관심도서; stock and library keys don't apply to owned books, 매입가 does.
+type SortKey = "purchased" | "published" | "sales" | "rating" | "reviews" | "resale";
 const sortLabels: Record<SortKey, string> = {
   purchased: "구매일",
   published: "출간일",
   sales: "판매지수",
   rating: "평점",
   reviews: "리뷰건수(합산)",
+  resale: "중고 매입가",
 };
 const comparators: Record<SortKey, (dir: SortDirection) => (a: ShelfBook, b: ShelfBook) => number> = {
   purchased: (dir) => byText((book) => book.purchasedAt, dir),
@@ -56,6 +61,7 @@ const comparators: Record<SortKey, (dir: SortDirection) => (a: ShelfBook, b: She
   sales: (dir) => byNumber((book) => book.salesPoint, dir),
   rating: (dir) => byNumber((book) => book.reviewRank, dir),
   reviews: (dir) => byNumber(reviewTotal, dir),
+  resale: (dir) => byNumber((book) => book.priceBest, dir),
 };
 
 type View = ShelfView;
@@ -72,6 +78,11 @@ function purchaseNote(book: ShelfBook) {
   return `${book.purchasedAt ? `${dotDate(book.purchasedAt)} 구매` : "구매일 모름"}${book.condition === "used" ? " · 중고" : book.condition === "ebook" ? " · eBook" : ""}${
     book.purchaseCount > 1 ? ` · ${book.purchaseCount}회 구매` : ""
   }`;
+}
+
+function ResaleNote({ book }: { book: ShelfBook }) {
+  const label = resaleLabel(book);
+  return label ? <span className={`tabular block truncate text-[12px] ${book.priceBest ? "font-medium text-accent" : "text-faint"}`}>{label}</span> : null;
 }
 
 export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial: Initial }) {
@@ -251,6 +262,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
                     <span className={`block truncate text-[14px] font-semibold ${selecting ? "" : "group-hover:underline group-hover:underline-offset-4"}`}>{book.title}</span>
                     <span className="block truncate text-[12.5px] text-muted">{book.author}</span>
                     <span className="tabular block truncate text-[12px] text-faint">{purchaseNote(book)}</span>
+                    <ResaleNote book={book} />
                   </span>
                 );
                 return (
@@ -333,6 +345,7 @@ export function Shelf({ books: loaded, initial }: { books: ShelfBook[]; initial:
                     )}
                     <p className="mt-0.5 truncate text-[12px] text-muted">{book.author}</p>
                     <p className="tabular mt-0.5 truncate text-[11.5px] text-faint">{purchaseNote(book)}</p>
+                    <ResaleNote book={book} />
                   </li>
                 );
               })}

@@ -1,7 +1,7 @@
 import { desc, eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "../../db";
-import { books, purchases } from "../../db/schema";
+import { books, purchases, resaleQuotes } from "../../db/schema";
 import { SHELF_VIEW_COOKIE, shelfViewFrom } from "../../lib/shelfView";
 import { Shelf, type ShelfBook } from "./Shelf";
 
@@ -24,6 +24,9 @@ export default async function ShelfPage({ searchParams }: { searchParams: Search
       reviewRank: books.reviewRank,
       commentCount: books.commentCount,
       reviewCount: books.reviewCount,
+      resaleStatus: resaleQuotes.status,
+      priceBest: resaleQuotes.priceBest,
+      priceFair: resaleQuotes.priceFair,
       purchasedAt: sql<string>`max(${purchases.purchasedAt})`,
       purchaseCount: sql<number>`count(*)`,
       condition: sql<string>`(SELECT condition FROM purchases p2 WHERE p2.book_id = ${books.id} ORDER BY p2.purchased_at DESC, p2.id DESC LIMIT 1)`,
@@ -35,6 +38,7 @@ export default async function ShelfPage({ searchParams }: { searchParams: Search
     })
     .from(purchases)
     .innerJoin(books, eq(books.id, purchases.bookId))
+    .leftJoin(resaleQuotes, eq(resaleQuotes.bookId, books.id))
     // 내 서재 holds every owned book, read or not; only books removed by hand stay out.
     .where(sql`NOT EXISTS (SELECT 1 FROM shelf_hidden h WHERE h.book_id = ${books.id})`)
     .groupBy(books.id)

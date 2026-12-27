@@ -3,7 +3,7 @@ import { asc, desc, eq, inArray } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getDb } from "../../../db";
-import { books, checks, purchases, readingNotes, shelfHidden, watchlist } from "../../../db/schema";
+import { books, checks, purchases, readingNotes, resaleQuotes, shelfHidden, watchlist } from "../../../db/schema";
 import {
   aladinLabels,
   aladinStatusLabel,
@@ -25,7 +25,7 @@ import { lookupAladinProduct } from "../../../lib/providers";
 import { loadReadings } from "../../../lib/readingQueries";
 import { Icon } from "../../components/Icon";
 import { BackLink, BookActions } from "./BookActions";
-import { LibraryActions, PurchaseSection, ReadingSection } from "./BookSections";
+import { LibraryActions, PurchaseSection, ReadingSection, ResaleSection } from "./BookSections";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,7 +43,8 @@ async function loadBook(id: string) {
     : [];
   const owned = await db.select().from(purchases).where(eq(purchases.bookId, bookId)).orderBy(desc(purchases.purchasedAt), desc(purchases.id));
   const [hidden] = await db.select().from(shelfHidden).where(eq(shelfHidden.bookId, bookId));
-  return { book, watched: Boolean(watch), history, readings, notes, purchases: owned, hiddenFromShelf: Boolean(hidden) };
+  const [resale] = await db.select().from(resaleQuotes).where(eq(resaleQuotes.bookId, bookId));
+  return { book, watched: Boolean(watch), history, readings, notes, purchases: owned, hiddenFromShelf: Boolean(hidden), resale: resale ?? null };
 }
 
 export async function generateMetadata({ params }: Params) {
@@ -94,7 +95,7 @@ function formatDate(value: string) {
 export default async function BookPage({ params }: Params) {
   const loaded = await loadBook((await params).id);
   if (!loaded) notFound();
-  const { book, watched, history, readings, notes, purchases: owned, hiddenFromShelf } = loaded;
+  const { book, watched, history, readings, notes, purchases: owned, hiddenFromShelf, resale } = loaded;
   const latest = history.at(-1);
   const view = {
     ...book,
@@ -160,6 +161,7 @@ export default async function BookPage({ params }: Params) {
 
       <ReadingSection readings={readings} notes={notes} />
       <PurchaseSection purchases={owned} />
+      {!hiddenFromShelf && owned.some((purchase) => purchase.condition !== "ebook") && <ResaleSection bookId={book.id} isbn13={book.isbn13} quote={resale} />}
 
       {watched && (
       <section className="mt-8">
